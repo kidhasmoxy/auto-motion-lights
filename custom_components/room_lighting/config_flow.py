@@ -1855,14 +1855,28 @@ class RoomLightingConfigFlow(_HubitatImportFlowMixin, ConfigFlow, domain=const.D
     async def async_step_manual(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Run the existing guided manual-room wizard."""
+        """Create an inert room shell for the sidebar workspace."""
         if user_input is not None:
             self._config.update(_json_safe(user_input))
-            _bootstrap_from_areas(self.hass, self._config)
-            return await self.async_step_devices()
+            config = normalize_config(self._config)
+            return self.async_create_entry(
+                title=config[const.CONF_NAME], data={}, options=config
+            )
         return self.async_show_form(
             step_id="manual", data_schema=_room_schema(self._config)
         )
+
+    async def async_step_panel(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create a safe room shell from the integration-owned sidebar panel."""
+        if not isinstance(user_input, Mapping):
+            return self.async_abort(reason="invalid_panel_request")
+        name = str(user_input.get(const.CONF_NAME, "")).strip()
+        if not name:
+            return self.async_abort(reason="invalid_panel_request")
+        config = normalize_config({const.CONF_NAME: name})
+        return self.async_create_entry(title=name, data={}, options=config)
 
     def _finish_hubitat_import(self, config: dict[str, Any]) -> ConfigFlowResult:
         return self.async_create_entry(

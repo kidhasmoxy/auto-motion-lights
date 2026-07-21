@@ -17,6 +17,7 @@ from custom_components.room_lighting.hubitat_import import (
 )
 from custom_components.room_lighting.model import normalize_config
 from custom_components.room_lighting.panel import (
+    apply_entity_scope,
     apply_mode_table,
     build_editor_payload,
     config_revision,
@@ -201,6 +202,48 @@ def test_mode_workspace_rejects_unsafe_targets() -> None:
             mode_entity="input_select.home_mode",
             rows=[row],
         )
+
+
+def test_entity_scope_adds_devices_inactive_and_removes_stale_profile_rows() -> None:
+    config = _room_config()
+
+    updated = apply_entity_scope(config, ["light.lamp", "fan.ceiling"])
+
+    assert updated["controlled_entities"] == ["light.lamp", "fan.ceiling"]
+    assert updated["device_settings"]["fan.ceiling"] == {
+        "activate": False,
+        "turn_off": False,
+        "force": False,
+        "control_as": "auto",
+        "target": {"state": "on"},
+        "off_target": {"state": "off"},
+    }
+    day = updated["profiles"]["day"]
+    assert "switch.sconces" not in day["activation_targets"]
+    assert "switch.sconces" not in day["device_settings"]
+    assert day["device_settings"].get("fan.ceiling") is None
+
+
+def test_entity_scope_rejects_non_control_domains() -> None:
+    with pytest.raises(vol.Invalid, match="Unsupported controlled entity"):
+        apply_entity_scope(_room_config(), ["sensor.temperature"])
+
+
+def test_editor_lists_supported_scope_candidates(hass: HomeAssistant) -> None:
+    hass.states.async_set("light.floor_lamp", "off", {"friendly_name": "Floor lamp"})
+    hass.states.async_set("input_boolean.movie_lights", "off")
+    hass.states.async_set("sensor.temperature", "72")
+
+    payload = build_editor_payload(hass, _entry(_room_config()))
+    candidates = {
+        item["entity_id"]: item for item in payload["controlled_entity_options"]
+    }
+
+    assert "light.floor_lamp" in candidates
+    assert "input_boolean.movie_lights" in candidates
+    assert "sensor.temperature" not in candidates
+    assert candidates["switch.sconces"]["selected"] is True
+    assert candidates["switch.sconces"]["available"] is False
 
 
 @pytest.mark.asyncio

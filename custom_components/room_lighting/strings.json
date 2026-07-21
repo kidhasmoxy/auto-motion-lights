@@ -5,15 +5,15 @@
     "step": {
       "user": {
         "title": "Create a room lighting automation",
-        "description": "Set up a room manually or import a Hubitat Export/Import/Clone JSON document. Import source text is parsed in memory and is never saved in the config entry.",
+        "description": "Create the first inert room shell or import a Hubitat Export/Import/Clone JSON document. After the first room, use the Room Lighting sidebar page to create and manage every room. Import source text is parsed in memory and is never saved in the config entry.",
         "menu_options": {
-          "manual": "Manual room setup",
+          "manual": "Create first room",
           "import_hubitat": "Import Hubitat export"
         }
       },
       "manual": {
-        "title": "Manual room setup",
-        "description": "Create one Room Lighting entry for this room. You can add another entry for every additional room.",
+        "title": "Create the first room",
+        "description": "This one-screen bootstrap makes the Room Lighting sidebar available. The room starts inert with no controlled devices or activation means; finish it and create every additional room from the sidebar page.",
         "data": {
           "name": "Room name",
           "area_id": "Home Assistant area",
@@ -21,8 +21,8 @@
         },
         "data_description": {
           "name": "Used for the config entry, helper entities, actions, and diagnostics.",
-          "area_id": "Optional. Associates this room with an existing Home Assistant area.",
-          "mode_entity": "Optional input select or select used by guided Mode becomes values and mode-to-profile mappings."
+          "area_id": "Optional. Associates this room with existing Home Assistant areas without automatically selecting devices or means.",
+          "mode_entity": "Optional input select or select used as the Home Mode source. It can also be selected later in the sidebar."
         }
       },
       "import_hubitat": {
@@ -363,6 +363,7 @@
       "import_confirmation_required": "Review the warnings and explicitly enable confirmation before importing."
     },
     "abort": {
+      "invalid_panel_request": "The sidebar room request was incomplete. Return to Room Lighting and try again.",
       "import_not_parsed": "The transient Hubitat export is no longer available. Start the import again.",
       "import_not_mapped": "The transient Hubitat import mapping is no longer available. Start the import again."
     }

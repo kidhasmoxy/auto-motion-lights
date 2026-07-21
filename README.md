@@ -55,10 +55,14 @@ Configuration is stored entirely in Home Assistant. No Hubitat connection or
 credentials are required at runtime. Hubitat is only a behavioral reference for the
 planned paired golden-master runs.
 
-Configuration uses a hybrid UI. The normal Home Assistant config flow creates the
-room, chooses the entities in scope, and retains the less-common advanced sections.
-An admin-only **Room Lighting** page in the Home Assistant sidebar provides the
-multi-room, Hubitat-style mode workspace that config flows cannot express cleanly.
+Configuration uses a hybrid UI. Home Assistant requires one config entry before it
+can load a custom integration and register a sidebar panel, so the normal config
+flow is used only to create the first inert room shell (or to run a reviewed Hubitat
+import). After that, the admin-only **Room Lighting** sidebar page is the primary
+multi-room workspace: it creates additional rooms, selects each room's controlled
+entity scope, and provides the Hubitat-style mode table that config flows cannot
+express cleanly. The entry's **Configure** action remains available for less-common
+means, blockers, transitions, captures, and advanced behavior.
 
 For an occupied-house installation, use the
 [presence-required deployment runbook](docs/PRESENCE_REQUIRED_DEPLOYMENT.md). It
@@ -95,17 +99,21 @@ required.
 
 1. Open **Settings > Devices & services**.
 2. Select **Add integration**, search for **Room Lighting**, and start the flow.
-3. Name the room, choose its controlled entities, and configure activation,
-   turn-off, behavior, and advanced settings.
-4. Open **Room Lighting** in the sidebar to edit all rooms from one workspace. Pick
-   any `input_select` or `select` as **Home Mode**, then configure any number of mode
-   values. Every mode has independent Act, Off, Force, Type, activation target,
-   preset-off target, motion stay, and contact stay settings for every device.
-5. Open the entry's **Configure** action later to edit individual device rows,
+3. Name the first room. Area and Home Mode are optional. This bootstrap is one
+   screen, and the new room starts inert with no controlled devices or activation
+   means.
+4. Open the single **Room Lighting** sidebar entry. Its room list contains every
+   Room Lighting room and its **+** button creates additional inert rooms without
+   returning to Devices & services. Select the controlled entities for each room,
+   pick any `input_select` or `select` as **Home Mode**, and save once to populate
+   the mode table. Every mode then has independent Act, Off, Force, Type, activation
+   target, preset-off target, motion stay, and contact stay settings for every
+   device. Newly added devices begin with Act and Off disabled.
+5. Open the entry's **Configure** action when needed to edit activation/turn-off
+   means, blockers, individual default-profile device rows,
    captured targets, profiles, and time periods. **Capture into an existing profile**
    updates only that profile's Activation or preset Turn Off table from currently
    available stateful devices; other profile fields and uncaptured values remain.
-6. Add another Room Lighting integration entry for every additional room.
 
 The mode list is not fixed to `Away`, `Day`, `Evening`, and `Night`: values are
 discovered from the selected Home Mode entity and arbitrary additional values can be
@@ -115,13 +123,13 @@ through a forced Activate action. To reproduce a vacancy-only mode such as the l
 Kitchen or Upstairs `Night` setup, keep that mode configured, turn **Act** off, keep
 **Off** on, and enable its motion stay.
 
-Selecting an area during creation proposes its eligible controlled devices and
-motion/contact/illuminance/button means. **Refresh suggestions from the area** can be
-run later after devices are added to Home Assistant; it is additive and never
-removes selections, recaptures existing targets, or overwrites customized rows.
-Area bootstrap does not infer Hubitat Mode Lighting tables, a mode entity, or exact
-legacy mode/profile mappings; those remain explicit configuration/import-review
-work.
+Selecting an area during the first-room bootstrap only associates the room; it does
+not arm the automation. **Refresh suggestions from the area** can be run explicitly
+from the entry's Configure menu after devices are added to Home Assistant. That
+operation is additive and never removes selections, recaptures existing targets, or
+overwrites customized rows. Area refresh does not infer Hubitat Mode Lighting
+tables, a mode entity, or exact legacy mode/profile mappings; those remain explicit
+configuration/import-review work.
 
 The GUI intentionally follows the Hubitat approach of separating controlled-device
 settings, means to activate, means to turn off, restrictions/behavior, and profiles.

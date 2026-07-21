@@ -16,6 +16,7 @@ from homeassistant.components import panel_custom, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback, valid_entity_id
+from homeassistant.data_entry_flow import FlowResultType
 
 from .const import (
     CONF_ACTIVATE,
@@ -55,6 +56,17 @@ _PANEL_URL = "room-lighting"
 _PANEL_ELEMENT = "room-lighting-panel"
 _MAX_MODES = 100
 _MAX_MODE_LENGTH = 255
+_MAX_CONTROLLED_ENTITIES = 256
+_CONTROLLED_DOMAINS = {
+    "button",
+    "cover",
+    "fan",
+    "group",
+    "input_boolean",
+    "input_button",
+    "light",
+    "switch",
+}
 _TARGET_STATES = {
     "on",
     "off",
@@ -131,6 +143,35 @@ def _mode_entity_options(hass: HomeAssistant) -> list[dict[str, str]]:
             }
         )
     return sorted(result, key=lambda item: item["name"].casefold())
+
+
+def _controlled_entity_options(
+    hass: HomeAssistant, selected: Sequence[str]
+) -> list[dict[str, Any]]:
+    """Return supported live-state choices plus any retained unavailable IDs."""
+    selected_set = set(selected)
+    entity_ids = {
+        state.entity_id for state in hass.states.async_all(list(_CONTROLLED_DOMAINS))
+    }
+    entity_ids.update(selected_set)
+
+    result: list[dict[str, Any]] = []
+    for entity_id in entity_ids:
+        state = hass.states.get(entity_id)
+        name = state.attributes.get("friendly_name") if state is not None else None
+        result.append(
+            {
+                "entity_id": entity_id,
+                "domain": domain_of(entity_id),
+                "name": str(name or entity_id),
+                "available": state is not None and state.state != "unavailable",
+                "selected": entity_id in selected_set,
+            }
+        )
+    return sorted(
+        result,
+        key=lambda item: (item["name"].casefold(), item["entity_id"]),
+    )
 
 
 def _room_summary(config: Mapping[str, Any]) -> dict[str, Any]:
@@ -276,6 +317,9 @@ def build_editor_payload(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, A
         "profile_strategy": config[CONF_PROFILE_STRATEGY],
         "mode_entity": mode_entity,
         "mode_entity_options": _mode_entity_options(hass),
+        "controlled_entity_options": _controlled_entity_options(
+            hass, config[CONF_CONTROLLED_ENTITIES]
+        ),
         "available_modes": available_modes,
         "current_mode": current_state.state if current_state is not None else None,
         "devices": devices,
@@ -396,6 +440,85 @@ def _next_profile_key(mode: str, profiles: Mapping[str, Any]) -> str:
         candidate = f"{base}_{suffix}"
         suffix += 1
     return candidate
+
+
+def _default_activation_target(entity_id: str) -> dict[str, str]:
+    """Return a safe domain-appropriate default activation target."""
+    domain = domain_of(entity_id)
+    if domain == "cover":
+        return {"state": "open"}
+    if domain in {"button", "input_button"}:
+        return {"state": "press"}
+    return {"state": "on"}
+
+
+def apply_entity_scope(
+    raw_config: Mapping[str, Any], controlled_entities: Any
+) -> dict[str, Any]:
+    """Validate and apply the controlled-device scope without enabling new rows."""
+    if (
+        not isinstance(controlled_entities, Sequence)
+        or isinstance(controlled_entities, (str, bytes, bytearray))
+        or len(controlled_entities) > _MAX_CONTROLLED_ENTITIES
+    ):
+        raise vol.Invalid(
+            "Controlled entities must be a list of at most "
+            f"{_MAX_CONTROLLED_ENTITIES} entity IDs"
+        )
+
+    selected: list[str] = []
+    for raw_entity_id in controlled_entities:
+        entity_id = str(raw_entity_id).strip()
+        if (
+            not valid_entity_id(entity_id)
+            or domain_of(entity_id) not in _CONTROLLED_DOMAINS
+        ):
+            raise vol.Invalid(f"Unsupported controlled entity: {entity_id!r}")
+        if entity_id not in selected:
+            selected.append(entity_id)
+
+    config = normalize_config(raw_config)
+    existing = set(config[CONF_CONTROLLED_ENTITIES])
+    settings = config[CONF_DEVICE_SETTINGS]
+    for entity_id in selected:
+        if entity_id in existing:
+            continue
+        settings[entity_id] = {
+            CONF_ACTIVATE: False,
+            CONF_TURN_OFF: False,
+            CONF_FORCE: False,
+            CONF_CONTROL_AS: (
+                "button"
+                if domain_of(entity_id) in {"button", "input_button"}
+                else "auto"
+            ),
+            CONF_TARGET: _default_activation_target(entity_id),
+            "off_target": default_off_target(entity_id),
+        }
+
+    selected_set = set(selected)
+    config[CONF_DEVICE_SETTINGS] = {
+        entity_id: row
+        for entity_id, row in settings.items()
+        if entity_id in selected_set
+    }
+    for profile in config[CONF_PROFILES].values():
+        if not isinstance(profile, dict):
+            continue
+        for key in (
+            CONF_ACTIVATION_TARGETS,
+            CONF_OFF_TARGETS,
+            CONF_DEVICE_SETTINGS,
+        ):
+            values = profile.get(key)
+            if isinstance(values, dict):
+                profile[key] = {
+                    entity_id: value
+                    for entity_id, value in values.items()
+                    if entity_id in selected_set
+                }
+    config[CONF_CONTROLLED_ENTITIES] = selected
+    return normalize_config(config)
 
 
 def apply_mode_table(
@@ -537,6 +660,40 @@ def _entry_or_error(
     return entry
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/panel/create",
+        vol.Required("name"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def websocket_create_room(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Create an inert room entry from the global editor."""
+    name = msg["name"].strip()
+    if not name:
+        connection.send_error(
+            msg["id"], websocket_api.ERR_INVALID_FORMAT, "Room name is required"
+        )
+        return
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": "panel"},
+        data={CONF_NAME: name},
+    )
+    if result["type"] is not FlowResultType.CREATE_ENTRY or not isinstance(
+        entry := result.get("result"), ConfigEntry
+    ):
+        reason = result.get("reason", "Room creation did not complete")
+        connection.send_error(msg["id"], websocket_api.ERR_UNKNOWN_ERROR, str(reason))
+        return
+    connection.send_result(msg["id"], build_editor_payload(hass, entry))
+
+
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/panel/list"})
 @websocket_api.require_admin
 @callback
@@ -592,6 +749,7 @@ def websocket_get_room(
             ]
         ),
         vol.Optional("mode_entity"): vol.Any(str, None),
+        vol.Required("controlled_entities"): list,
         vol.Required("modes"): list,
     }
 )
@@ -621,6 +779,7 @@ async def websocket_save_room(
             mode_entity=msg.get("mode_entity"),
             rows=msg["modes"],
         )
+        config = apply_entity_scope(config, msg["controlled_entities"])
     except vol.Invalid as err:
         connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, str(err))
         return
@@ -636,6 +795,7 @@ async def websocket_save_room(
 
 async def async_register_frontend(hass: HomeAssistant) -> None:
     """Register the panel resources and WebSocket commands once."""
+    websocket_api.async_register_command(hass, websocket_create_room)
     websocket_api.async_register_command(hass, websocket_list_rooms)
     websocket_api.async_register_command(hass, websocket_get_room)
     websocket_api.async_register_command(hass, websocket_save_room)

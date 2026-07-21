@@ -8,7 +8,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "room_lighting"
 NAME: Final = "Room Lighting"
-VERSION: Final = "0.2.0"
+VERSION: Final = "0.3.0"
 
 PLATFORMS: Final = [
     Platform.LIGHT,

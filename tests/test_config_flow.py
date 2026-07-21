@@ -189,6 +189,46 @@ def test_optional_current_values_are_suggestions_and_can_be_cleared() -> None:
     assert const.CONF_OFF_TRANSITION_STOP_ENTITY not in validated_behavior
 
 
+@pytest.mark.asyncio
+async def test_manual_creation_is_one_safe_bootstrap_screen(
+    hass: HomeAssistant,
+) -> None:
+    """Manual creation no longer enters the long device-and-means wizard."""
+    flow = RoomLightingConfigFlow()
+    flow.hass = hass
+
+    result = await flow.async_step_manual(
+        {
+            const.CONF_NAME: "Living Room",
+            const.CONF_AREA_ID: ["living_room"],
+            const.CONF_MODE_ENTITY: "input_select.home_mode",
+        }
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Living Room"
+    assert result["options"][const.CONF_CONTROLLED_ENTITIES] == []
+    assert result["options"][const.CONF_ACTIVATION][const.CONF_MOTION_ENTITIES] == []
+    assert result["options"][const.CONF_AREA_ID] == ["living_room"]
+    assert result["options"][const.CONF_MODE_ENTITY] == "input_select.home_mode"
+
+
+@pytest.mark.asyncio
+async def test_panel_source_creates_an_inert_room_shell(
+    hass: HomeAssistant,
+) -> None:
+    """The global sidebar can create every room after the first entry exists."""
+    flow = RoomLightingConfigFlow()
+    flow.hass = hass
+
+    result = await flow.async_step_panel({const.CONF_NAME: "Kitchen"})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Kitchen"
+    assert result["options"][const.CONF_CONTROLLED_ENTITIES] == []
+    assert result["options"][const.CONF_ACTIVATION][const.CONF_MOTION_ENTITIES] == []
+
+
 def test_toggle_helpers_are_available_in_controlled_and_transition_selectors() -> None:
     """Both device selection and transition stopping expose input booleans."""
     controlled_selector = next(iter(_devices_schema({}).schema.values()))

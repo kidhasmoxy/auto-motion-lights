@@ -18,6 +18,7 @@ class RoomLightingPanel extends HTMLElement {
     this.room = null;
     this.loading = true;
     this.saving = false;
+    this.creating = false;
     this.error = "";
     this.notice = "";
     this._hass = null;
@@ -66,6 +67,7 @@ class RoomLightingPanel extends HTMLElement {
 
   async loadRoom(entryId) {
     this.loading = true;
+    this.creating = false;
     this.error = "";
     this.notice = "";
     this.render();
@@ -281,8 +283,55 @@ class RoomLightingPanel extends HTMLElement {
     });
   }
 
+  selectedControlledEntities() {
+    return [...this.shadowRoot.querySelectorAll("[data-scope-entity]:checked")]
+      .map((input) => input.dataset.scopeEntity);
+  }
+
+  async createRoom() {
+    if (this.saving) return;
+    const name = this.shadowRoot.querySelector("#new-room-name")?.value.trim();
+    if (!name) {
+      this.error = "Room name is required.";
+      this.render();
+      return;
+    }
+    this.saving = true;
+    this.error = "";
+    this.notice = "";
+    this.renderStatus();
+    try {
+      const result = await this.callWS({
+        type: `${DOMAIN}/panel/create`,
+        name,
+      });
+      this.rooms = await this.callWS({ type: `${DOMAIN}/panel/list` });
+      this.room = result;
+      this.creating = false;
+      this.loading = false;
+      this.saving = false;
+      this.notice = "Room created. It is inactive until you configure its devices and means.";
+      this.render();
+    } catch (error) {
+      this.saving = false;
+      this.error = error?.message || String(error);
+      this.render();
+    }
+  }
+
   async save() {
     if (!this.room || this.saving) return;
+    const controlledEntities = this.selectedControlledEntities();
+    const selected = new Set(controlledEntities);
+    const removed = this.room.devices
+      .map((device) => device.entity_id)
+      .filter((entityId) => !selected.has(entityId));
+    if (
+      removed.length &&
+      !window.confirm(
+        `Remove ${removed.length} device${removed.length === 1 ? "" : "s"} from this room? Their saved per-mode settings will also be removed.`,
+      )
+    ) return;
     this.saving = true;
     this.error = "";
     this.notice = "";
@@ -295,6 +344,7 @@ class RoomLightingPanel extends HTMLElement {
         name: this.shadowRoot.querySelector("#room-name").value,
         profile_strategy: this.shadowRoot.querySelector("#profile-strategy").value,
         mode_entity: this.shadowRoot.querySelector("#mode-entity").value || null,
+        controlled_entities: controlledEntities,
         modes: this.collectModes(),
       });
       this.room = result;
@@ -330,11 +380,38 @@ class RoomLightingPanel extends HTMLElement {
 
   bindEvents() {
     this.shadowRoot.querySelectorAll("[data-room-id]").forEach((button) => {
-      button.addEventListener("click", () => this.loadRoom(button.dataset.roomId));
+      button.addEventListener("click", () => {
+        this.creating = false;
+        this.loadRoom(button.dataset.roomId);
+      });
+    });
+    this.shadowRoot.querySelectorAll("[data-create-room]").forEach((button) => {
+      button.addEventListener("click", () => {
+        this.creating = true;
+        this.error = "";
+        this.notice = "";
+        this.render();
+        this.shadowRoot.querySelector("#new-room-name")?.focus();
+      });
+    });
+    this.shadowRoot.querySelector("#cancel-create-room")?.addEventListener("click", () => {
+      this.creating = false;
+      this.error = "";
+      this.render();
+    });
+    this.shadowRoot.querySelector("#create-room-form")?.addEventListener("submit", (event) => {
+      event.preventDefault();
+      this.createRoom();
     });
     this.shadowRoot.querySelector("#reload")?.addEventListener("click", () => this.loadRoom(this.room.entry_id));
     this.shadowRoot.querySelector("#save")?.addEventListener("click", () => this.save());
     this.shadowRoot.querySelector("#advanced")?.addEventListener("click", () => this.navigateAdvanced());
+    this.shadowRoot.querySelector("#device-filter")?.addEventListener("input", (event) => {
+      const query = event.target.value.trim().toLocaleLowerCase();
+      this.shadowRoot.querySelectorAll("[data-scope-option]").forEach((option) => {
+        option.hidden = Boolean(query) && !option.dataset.scopeSearch.includes(query);
+      });
+    });
     this.shadowRoot.querySelector("#add-mode")?.addEventListener("click", () => {
       const input = this.shadowRoot.querySelector("#new-mode");
       const name = input.value.trim();
@@ -352,6 +429,38 @@ class RoomLightingPanel extends HTMLElement {
     });
   }
 
+  renderCreateRoom() {
+    return `<div class="create-wrap"><section class="card create-card">
+      <h2>Add a room</h2>
+      <p>Create the room here, then select its devices, Home Mode source, and per-mode behavior in this same workspace.</p>
+      <p class="safety-note">New rooms start inactive: no devices or activation means are selected automatically.</p>
+      <form id="create-room-form">
+        <label><span>Room name</span><input id="new-room-name" type="text" autocomplete="off" placeholder="Living Room"></label>
+        <div id="status-line">${this.error ? `<span class="error">${escapeHtml(this.error)}</span>` : ""}</div>
+        <div class="actions"><button id="cancel-create-room" class="secondary" type="button">Cancel</button><button type="submit" ${this.saving ? "disabled" : ""}>Create room</button></div>
+      </form>
+    </section></div>`;
+  }
+
+  renderEntityScope() {
+    const options = this.room.controlled_entity_options
+      .map((entity) => {
+        const searchable = `${entity.name} ${entity.entity_id} ${entity.domain}`.toLocaleLowerCase();
+        return `<label class="scope-option" data-scope-option data-scope-search="${escapeHtml(searchable)}">
+          <input type="checkbox" data-scope-entity="${escapeHtml(entity.entity_id)}" ${entity.selected ? "checked" : ""}>
+          <span><strong>${escapeHtml(entity.name)}</strong><small>${escapeHtml(entity.entity_id)}${entity.available ? "" : " - unavailable"}</small></span>
+        </label>`;
+      })
+      .join("");
+    return `<section class="card scope-card"><div class="section-title"><div>
+      <h3>Controlled devices</h3>
+      <p>Choose every light, switch, helper, fan, cover, button, or group this room may control.</p>
+    </div><input id="device-filter" type="search" placeholder="Filter entities"></div>
+      <div class="scope-list">${options || '<span class="muted-text">No supported entities are available.</span>'}</div>
+      <p class="safety-note">Newly added devices start with Act and Off disabled. Save once to add their columns, then enable only the modes you want.</p>
+    </section>`;
+  }
+
   render() {
     const roomButtons = this.rooms
       .map(
@@ -362,12 +471,14 @@ class RoomLightingPanel extends HTMLElement {
       .join("");
     const content = this.loading
       ? '<div class="empty"><span class="spinner"></span> Loading Room Lighting…</div>'
-      : !this.room
-        ? '<div class="empty">No Room Lighting rooms exist yet. Add the integration to create the first room.</div>'
-        : this.renderRoom();
-    this.shadowRoot.innerHTML = `<style>${this.styles()}</style>
+      : this.creating
+        ? this.renderCreateRoom()
+        : !this.room
+          ? '<div class="empty empty-stack"><p>No rooms exist yet.</p><button data-create-room>Add your first room</button></div>'
+          : this.renderRoom();
+    this.shadowRoot.innerHTML = `<style>${this.styles()}${this.workspaceStyles()}</style>
       <div class="app">
-        <aside><h1>Room Lighting</h1><p>Rooms</p>${roomButtons || '<small>No rooms</small>'}</aside>
+        <aside><div class="sidebar-title"><h1>Room Lighting</h1><button data-create-room class="icon-button" title="Add room" aria-label="Add room">+</button></div><p>Rooms</p>${roomButtons || '<small class="no-rooms">No rooms</small>'}</aside>
         <main>${content}</main>
       </div>`;
     this.bindEvents();
@@ -392,8 +503,13 @@ class RoomLightingPanel extends HTMLElement {
         <label><span>Home Mode entity</span><select id="mode-entity"><option value="">None</option>${missingEntity}${entityOptions}</select></label>
         <div class="summary"><span>${room.devices.length} devices</span><span>${room.available_modes.length} current choices</span><span>${room.summary.activation_means} activation settings</span><span>${room.summary.turn_off_means} off settings</span></div>
       </section>
+      ${this.renderEntityScope()}
       <section class="card mode-card"><div class="section-title"><div><h3>Per-mode device table</h3><p>Act and Off participation, targets, Force, and stay times are independent for every mode and device.</p></div><div class="add-mode"><input id="new-mode" type="text" placeholder="Add any mode value"><button id="add-mode" class="secondary">Add mode</button></div></div>${table}</section>
       <section class="card advanced"><div><h3>Means, conditions, transitions, and advanced options</h3><p>Use the integration settings for event means, blockers, transitions, captures, and other less-common room behavior. The sidebar workspace keeps the large per-mode table out of those forms.</p></div><button id="advanced" class="secondary">Open integration settings</button></section>`;
+  }
+
+  workspaceStyles() {
+    return `.sidebar-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 10px 24px}.sidebar-title h1{margin:0}.icon-button{display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:50%;font-size:22px;line-height:1}.no-rooms{display:block;margin:10px;color:var(--secondary-text-color)}.scope-card .section-title{align-items:flex-end}.scope-card #device-filter{width:min(320px,100%)}.scope-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;max-height:320px;overflow:auto;margin-top:16px;padding:2px}.scope-option{align-items:flex-start;padding:10px;border:1px solid var(--divider-color);border-radius:9px;cursor:pointer}.scope-option:hover{border-color:var(--primary-color)}.scope-option>span{display:flex;flex-direction:column;gap:3px;min-width:0}.scope-option strong,.scope-option small{overflow-wrap:anywhere}.scope-option small,.muted-text{color:var(--secondary-text-color)}.safety-note{color:var(--secondary-text-color);font-size:13px;margin:14px 0 0}.create-wrap{display:grid;place-items:start center;padding-top:8vh}.create-card{width:min(560px,100%)}.create-card h2{margin:0 0 8px}.create-card>p{color:var(--secondary-text-color)}.create-card form{display:grid;gap:16px;margin-top:24px}.create-card form>label{display:flex;flex-direction:column;align-items:stretch}.create-card .actions{justify-content:flex-end}.empty-stack{flex-direction:column}`;
   }
 
   styles() {
