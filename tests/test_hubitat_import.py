@@ -165,6 +165,18 @@ def test_parse_whole_document_escaped_json() -> None:
     assert parsed.apps["45"].app_settings["roomDevsL"].value == ["1"]
 
 
+def test_parse_repairs_platform_250_double_escaped_enum_arrays() -> None:
+    ordinary = json.dumps(
+        _export(settings=[_setting("delayModes", '["Day","Night"]', multiple=True)]),
+        separators=(",", ":"),
+    )
+    broken = ordinary.replace(r"[\"Day\",\"Night\"]", r'[\\"Day\\",\\"Night\\"]')
+
+    parsed = parse_hubitat_export(broken)
+
+    assert parsed.apps["45"].app_settings["delayModes"].value == ["Day", "Night"]
+
+
 def test_parse_nested_json_string_and_utf8_bom() -> None:
     payload = ("\ufeff" + json.dumps(json.dumps(_export()))).encode()
 
@@ -679,6 +691,109 @@ def test_map_legacy_motion_lighting_maps_representable_behavior() -> None:
     assert result.warnings == ()
 
 
+def test_observed_motion_lighting_export_builds_per_mode_profiles() -> None:
+    payload = _export(
+        settings=[
+            {
+                **_setting(
+                    "activeMotions", None, "capability.motionSensor", multiple=True
+                ),
+                "deviceList": {"10": "Motion"},
+            },
+            {
+                **_setting("ctM", None, "capability.colorTemperature", multiple=True),
+                "deviceList": {"1": "Lamp"},
+            },
+            _setting("ctModes", '["Day","Night"]', multiple=True),
+            _setting("tempDay", "3500", "number"),
+            _setting("tempDay_Level", "100", "number"),
+            _setting("tempNight", "2000", "number"),
+            _setting("tempNight_Level", "1", "number"),
+            {
+                **_setting("switchM", None, "capability.switch", multiple=True),
+                "deviceList": {"2": "Sconces"},
+            },
+            _setting("switchModes", '["Day"]', multiple=True),
+            {
+                **_setting("switchesOff", None, "capability.switch", multiple=True),
+                "deviceList": {"3": "Other lights"},
+            },
+            _setting("useModes", "true", "bool"),
+            _setting("useModeDelay", "true", "bool"),
+            _setting("delayModes", '["Day","Night"]', multiple=True),
+            _setting("offDelayDay", "15", "number"),
+            _setting("offDelayNight", "1", "number"),
+            _setting("offDelay", "1", "number"),
+            _setting("dontTurnOn", "true", "bool"),
+            _setting("overrideEnable", "true", "bool"),
+            _setting("overrideLevel", "true", "bool"),
+            _setting("overridePhysical", "false", "bool"),
+            _setting("origLabel", "Example room", "text"),
+        ]
+    )
+    payload["appReplacements"]["45"].update(
+        {"appTypeName": "Motion Lighting", "appName": "Motion Lighting"}
+    )
+
+    result = normalize_hubitat_lighting_export(
+        payload,
+        device_entity_map={
+            "1": "light.lamp",
+            "2": "switch.sconces",
+            "3": "switch.other",
+            "10": "binary_sensor.motion",
+        },
+        mode_entity="input_select.home_mode",
+    )
+
+    config = result.config
+    assert config["mode_profiles"] == {"Day": "day", "Night": "night"}
+    day = config["profiles"]["day"]
+    night = config["profiles"]["night"]
+    assert day["motion_stay_seconds"] == 900
+    assert night["motion_stay_seconds"] == 60
+    assert night["activation_targets"]["light.lamp"] == {
+        "state": "on",
+        "brightness_pct": 1,
+        "color_temp_kelvin": 2000,
+    }
+    assert night["device_settings"]["switch.sconces"]["activate"] is False
+    assert night["device_settings"]["switch.other"]["turn_off"] is True
+    assert config["activation"]["motion_entities"] == ["binary_sensor.motion"]
+    assert config["activation_blockers"]["manual_off"] is True
+    assert config["behavior"]["manual_level_override"] is True
+    assert result.source_app_id == "45"
+    assert result.warnings == ()
+
+
+def test_unrecognized_motion_lighting_outputs_remain_inert() -> None:
+    payload = _export(
+        settings=[
+            {
+                **_setting("colorM", None, "capability.colorControl", multiple=True),
+                "deviceList": {"8": "Color light"},
+            },
+            {
+                **_setting("pushM", None, "capability.pushableButton", multiple=True),
+                "deviceList": {"9": "Button"},
+            },
+        ]
+    )
+    payload["appReplacements"]["45"].update(
+        {"appTypeName": "Motion Lighting", "appName": "Motion Lighting"}
+    )
+
+    result = normalize_hubitat_lighting_export(
+        payload,
+        device_entity_map={"8": "light.color", "9": "button.scene"},
+    )
+
+    assert result.config["controlled_entities"] == []
+    assert {warning.code for warning in result.warnings} == {
+        "unsupported_legacy_setting"
+    }
+
+
 def test_map_legacy_motion_reports_unsupported_and_redacts_secrets() -> None:
     result = map_legacy_motion_lighting(
         LegacyMotionLightingInput(
@@ -788,6 +903,10 @@ def test_map_legacy_mode_lighting_creates_per_mode_profiles() -> None:
         "state": "on",
         "brightness_pct": 1,
     }
+    assert (
+        config["profiles"]["night"]["device_settings"]["switch.counter"]["activate"]
+        is False
+    )
     assert config["behavior"]["adjust_on_profile_change"] is True
     assert config["behavior"]["activator_name"] == "Kitchen lights"
     assert config["behavior"]["activator_type"] == "full"

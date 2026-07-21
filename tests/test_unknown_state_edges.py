@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock
 import pytest
 from homeassistant.core import Event, HomeAssistant, State
 
+from custom_components.room_lighting import const
 from custom_components.room_lighting.controller import RoomLightingController
 from custom_components.room_lighting.model import normalize_config
 
@@ -130,13 +131,13 @@ async def test_unavailable_stays_sensor_cancels_pending_timer(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("unavailable_state", ["unknown", "unavailable"])
-async def test_unavailable_mode_preserves_profile_and_never_adjusts(
+async def test_unavailable_mode_fails_closed_and_never_adjusts(
     hass: HomeAssistant,
     make_controller: Callable[..., RoomLightingController],
     monkeypatch: pytest.MonkeyPatch,
     unavailable_state: str,
 ) -> None:
-    """Temporary mode loss cannot silently select and apply Default."""
+    """Temporary mode loss selects the inert sentinel without applying targets."""
     mode_entity = "input_select.house_mode"
     controller = make_controller(
         normalize_config(
@@ -157,13 +158,13 @@ async def test_unavailable_mode_preserves_profile_and_never_adjusts(
     )
     controller.flags.active_profile = "night"
     controller.flags.activated = True
-    profile_changed = AsyncMock()
-    monkeypatch.setattr(controller, "_async_profile_changed", profile_changed)
+    execute_activation = AsyncMock()
+    monkeypatch.setattr(controller, "_async_execute_activation", execute_activation)
     old = State(mode_entity, "Night")
     hass.states.async_set(mode_entity, unavailable_state)
     new = hass.states.get(mode_entity)
 
-    assert controller._resolve_profile() == "night"
+    assert controller._resolve_profile() == const.PROFILE_MODE_INACTIVE
     await controller._async_handle_state_event(
         Event(
             "state_changed",
@@ -172,14 +173,14 @@ async def test_unavailable_mode_preserves_profile_and_never_adjusts(
     )
     await controller.async_evaluate()
 
-    assert controller.flags.active_profile == "night"
-    profile_changed.assert_not_awaited()
+    assert controller.flags.active_profile == const.PROFILE_MODE_INACTIVE
+    execute_activation.assert_not_awaited()
 
 
-def test_missing_mode_state_preserves_last_valid_profile(
+def test_missing_mode_state_fails_closed(
     make_controller: Callable[..., RoomLightingController],
 ) -> None:
-    """A missing mode entity is treated like unavailable, not Default mode."""
+    """A missing mode entity cannot keep an activating profile selected."""
     controller = make_controller(
         normalize_config(
             {
@@ -197,4 +198,4 @@ def test_missing_mode_state_preserves_last_valid_profile(
     )
     controller.flags.active_profile = "night"
 
-    assert controller._resolve_profile() == "night"
+    assert controller._resolve_profile() == const.PROFILE_MODE_INACTIVE

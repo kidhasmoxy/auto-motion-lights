@@ -8,7 +8,7 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "room_lighting"
 NAME: Final = "Room Lighting"
-VERSION: Final = "0.1.0"
+VERSION: Final = "0.2.0"
 
 PLATFORMS: Final = [
     Platform.LIGHT,
@@ -176,6 +176,7 @@ CONF_STOP_ENTITY: Final = "stop_entity"
 
 PROFILE_DEFAULT: Final = "default"
 PROFILE_TRANSITION_SOURCE: Final = "hubitat_transition_source"
+PROFILE_MODE_INACTIVE: Final = "__mode_inactive__"
 PROFILE_STRATEGY_DEFAULT: Final = "default"
 PROFILE_STRATEGY_MODE: Final = "mode"
 PROFILE_STRATEGY_PERIOD: Final = "period"

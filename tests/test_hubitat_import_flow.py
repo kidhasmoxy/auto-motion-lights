@@ -29,13 +29,14 @@ def _setting(
     setting_type: str = "enum",
     *,
     multiple: bool = False,
+    device_list: object = None,
 ) -> dict[str, object]:
     return {
         "name": name,
         "type": setting_type,
         "value": value,
         "multiple": multiple,
-        "deviceList": None,
+        "deviceList": device_list,
     }
 
 
@@ -395,6 +396,100 @@ async def test_mapping_accepts_existing_non_output_source_references(
     }
 
 
+@pytest.mark.asyncio
+async def test_motion_lighting_device_lists_reach_mapping_and_profiles(
+    hass: HomeAssistant,
+) -> None:
+    payload = _export(
+        app_type="Motion Lighting",
+        settings=[
+            _setting(
+                "activeMotions",
+                None,
+                "capability.motionSensor",
+                multiple=True,
+                device_list={"10": "Living Room Motion"},
+            ),
+            _setting(
+                "ctM",
+                None,
+                "capability.colorTemperature",
+                multiple=True,
+                device_list={"1": "Living Room Lamp"},
+            ),
+            _setting(
+                "switchM",
+                None,
+                "capability.switch",
+                multiple=True,
+                device_list={"2": "Living Room Sconces"},
+            ),
+            _setting("ctModes", '["Day","Night"]', multiple=True),
+            _setting("switchModes", '["Day"]', multiple=True),
+            _setting("tempDay", "3500", "number"),
+            _setting("tempDay_Level", "100", "number"),
+            _setting("tempNight", "2000", "number"),
+            _setting("tempNight_Level", "1", "number"),
+            _setting("useModes", "true", "bool"),
+            _setting("useModeDelay", "true", "bool"),
+            _setting("delayModes", '["Day","Night"]', multiple=True),
+            _setting("offDelayDay", "15", "number"),
+            _setting("offDelayNight", "1", "number"),
+            _setting("offDelay", "1", "number"),
+            _setting("origLabel", "Living Room Motion Lighting", "text"),
+        ],
+    )
+    flow = RoomLightingConfigFlow()
+    flow.hass = hass
+    hass.states.async_set("light.lamp", "off")
+    hass.states.async_set("switch.sconces", "off")
+    hass.states.async_set("binary_sensor.motion", "off", {"device_class": "motion"})
+    hass.states.async_set(
+        "input_select.home_mode",
+        "Day",
+        {"options": ["Away", "Day", "Evening", "Night"]},
+    )
+
+    mapping = await flow.async_step_import_hubitat(
+        {"hubitat_export": json.dumps(payload)}
+    )
+
+    assert mapping["step_id"] == "import_hubitat_mapping"
+    assert flow._import_device_labels == {
+        "10": "Living Room Motion",
+        "1": "Living Room Lamp",
+        "2": "Living Room Sconces",
+    }
+
+    review = await flow.async_step_import_hubitat_mapping(
+        {
+            "device_mappings": [
+                {
+                    "hubitat_device_id": "10",
+                    "entity_id": "binary_sensor.motion",
+                },
+                {"hubitat_device_id": "1", "entity_id": "light.lamp"},
+                {
+                    "hubitat_device_id": "2",
+                    "entity_id": "switch.sconces",
+                },
+            ],
+            "mode_entity": "input_select.home_mode",
+        }
+    )
+
+    assert review["step_id"] == "import_hubitat_review"
+    candidate = flow._import_candidate
+    assert candidate is not None
+    assert candidate["mode_profiles"] == {"Day": "day", "Night": "night"}
+    assert candidate["profiles"]["day"]["motion_stay_seconds"] == 900
+    assert candidate["profiles"]["night"]["motion_stay_seconds"] == 60
+    assert (
+        candidate["profiles"]["night"]["device_settings"]["switch.sconces"]["activate"]
+        is False
+    )
+
+
 @pytest.mark.parametrize(
     ("app_type", "source_kind"),
     [
@@ -406,7 +501,7 @@ async def test_mapping_accepts_existing_non_output_source_references(
     ],
 )
 @pytest.mark.asyncio
-async def test_all_five_legacy_classes_reach_inert_mandatory_review(
+async def test_all_five_legacy_classes_reach_safe_mandatory_review(
     hass: HomeAssistant,
     app_type: str,
     source_kind: str,
@@ -426,14 +521,18 @@ async def test_all_five_legacy_classes_reach_inert_mandatory_review(
 
     assert review["step_id"] == "import_hubitat_review"
     assert flow._import_result.source_kind == source_kind
-    assert flow._import_candidate["activation"]["do_not_activate"] is True
-    assert flow._import_candidate["turn_off"]["do_not_turn_off"] is True
-    assert flow._import_candidate["import_metadata"]["needs_mapping"] is True
     assert flow._import_candidate["import_metadata"]["initially_paused"] is True
-    assert (
-        "legacy_schema_requires_review"
-        in review["description_placeholders"]["warnings"]
-    )
+    if source_kind == "motion_lighting":
+        assert flow._import_candidate["controlled_entities"] == []
+        assert flow._import_candidate["activation"]["motion_entities"] == []
+    else:
+        assert flow._import_candidate["activation"]["do_not_activate"] is True
+        assert flow._import_candidate["turn_off"]["do_not_turn_off"] is True
+        assert flow._import_candidate["import_metadata"]["needs_mapping"] is True
+        assert (
+            "legacy_schema_requires_review"
+            in review["description_placeholders"]["warnings"]
+        )
 
 
 @pytest.mark.asyncio

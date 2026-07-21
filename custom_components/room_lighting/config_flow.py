@@ -1386,8 +1386,20 @@ def _import_device_metadata(
             "capability."
         ):
             continue
-        for source_id in _import_value_list(setting.value):
-            labels.setdefault(source_id, f"Hubitat device {source_id}")
+        raw_devices = setting.value
+        if raw_devices in (None, "", [], {}):
+            raw_devices = setting.device_list
+        if isinstance(raw_devices, Mapping):
+            rows = raw_devices.items()
+        else:
+            rows = ((source_id, None) for source_id in _import_value_list(raw_devices))
+        for raw_source_id, raw_label in rows:
+            source_id = str(raw_source_id)
+            label = _import_clean_label(raw_label)
+            labels.setdefault(
+                source_id,
+                label or f"Hubitat device {source_id}",
+            )
     return labels
 
 
@@ -1827,7 +1839,7 @@ class RoomLightingConfigFlow(_HubitatImportFlowMixin, ConfigFlow, domain=const.D
     """Create one Room Lighting config entry per room."""
 
     VERSION = 1
-    MINOR_VERSION = 1
+    MINOR_VERSION = 2
 
     def __init__(self) -> None:
         self._config = normalize_config(None)

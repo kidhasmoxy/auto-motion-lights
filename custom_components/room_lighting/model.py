@@ -16,6 +16,7 @@ from typing import Any, Protocol
 WEEKDAYS: tuple[str, ...] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 PERIOD_START_EVENTS: tuple[str, ...] = ("time", "sunrise", "sunset")
 PERIOD_OFFSET_LIMIT_SECONDS = 86400.0
+PROFILE_MODE_INACTIVE = "__mode_inactive__"
 
 SolarResolver = Callable[[date, str], datetime | None]
 
@@ -294,10 +295,14 @@ def normalize_config(raw: Mapping[str, Any] | None) -> dict[str, Any]:
     raw_mode_profiles = config.get("mode_profiles")
     if isinstance(raw_mode_profiles, Mapping):
         config["mode_profiles"] = {
-            str(mode): profile_key
+            str(mode): str(profile_key)
             for mode, profile_key in raw_mode_profiles.items()
-            if profile_key != transition_source_key
+            if str(mode)
+            and profile_key is not None
+            and str(profile_key) not in {transition_source_key, PROFILE_MODE_INACTIVE}
         }
+    else:
+        config["mode_profiles"] = {}
 
     # Day groups are an integration-owned, deliberately small schema.  Keep
     # stable IDs separate from display names so a rename never breaks period
@@ -551,6 +556,11 @@ def settings_for_entity(
     """Resolve per-profile Act/Off/Force overrides over the base device row."""
     settings = deepcopy(config.get("device_settings", {}).get(entity_id, {}))
     profiles = config.get("profiles", {})
+    if profile_key == PROFILE_MODE_INACTIVE or (
+        profile_key != "default" and profile_key not in profiles
+    ):
+        settings.update({"activate": False, "turn_off": False, "force": False})
+        return settings
     profile = profiles.get(profile_key) or profiles.get("default", {})
     settings.update(profile.get("device_settings", {}).get(entity_id, {}))
     return settings
@@ -805,8 +815,14 @@ def resolve_profile(
 ) -> str:
     """Resolve the current activation profile."""
     strategy = config.get("profile_strategy", "default")
-    if strategy == "mode" and mode_value is not None:
-        resolved = config.get("mode_profiles", {}).get(mode_value, "default")
+    if strategy == "mode":
+        resolved = config.get("mode_profiles", {}).get(mode_value)
+        if (
+            mode_value is None
+            or not isinstance(resolved, str)
+            or resolved not in config.get("profiles", {})
+        ):
+            return PROFILE_MODE_INACTIVE
     elif strategy == "period":
         resolved = active_period_profile(config, now, solar_resolver)
     else:

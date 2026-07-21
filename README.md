@@ -55,6 +55,11 @@ Configuration is stored entirely in Home Assistant. No Hubitat connection or
 credentials are required at runtime. Hubitat is only a behavioral reference for the
 planned paired golden-master runs.
 
+Configuration uses a hybrid UI. The normal Home Assistant config flow creates the
+room, chooses the entities in scope, and retains the less-common advanced sections.
+An admin-only **Room Lighting** page in the Home Assistant sidebar provides the
+multi-room, Hubitat-style mode workspace that config flows cannot express cleanly.
+
 For an occupied-house installation, use the
 [presence-required deployment runbook](docs/PRESENCE_REQUIRED_DEPLOYMENT.md). It
 keeps installation, restart, service calls, and pilot-room cutover explicitly gated
@@ -92,11 +97,23 @@ required.
 2. Select **Add integration**, search for **Room Lighting**, and start the flow.
 3. Name the room, choose its controlled entities, and configure activation,
    turn-off, behavior, and advanced settings.
-4. Open the entry's **Configure** action later to edit individual device rows,
+4. Open **Room Lighting** in the sidebar to edit all rooms from one workspace. Pick
+   any `input_select` or `select` as **Home Mode**, then configure any number of mode
+   values. Every mode has independent Act, Off, Force, Type, activation target,
+   preset-off target, motion stay, and contact stay settings for every device.
+5. Open the entry's **Configure** action later to edit individual device rows,
    captured targets, profiles, and time periods. **Capture into an existing profile**
    updates only that profile's Activation or preset Turn Off table from currently
    available stateful devices; other profile fields and uncaptured values remain.
-5. Add another Room Lighting integration entry for every additional room.
+6. Add another Room Lighting integration entry for every additional room.
+
+The mode list is not fixed to `Away`, `Day`, `Evening`, and `Night`: values are
+discovered from the selected Home Mode entity and arbitrary additional values can be
+added. A value that is missing, newly introduced, unavailable, or deliberately left
+unconfigured resolves to an inert profile and cannot activate devices, including
+through a forced Activate action. To reproduce a vacancy-only mode such as the live
+Kitchen or Upstairs `Night` setup, keep that mode configured, turn **Act** off, keep
+**Off** on, and enable its motion stay.
 
 Selecting an area during creation proposes its eligible controlled devices and
 motion/contact/illuminance/button means. **Refresh suggestions from the area** can be
@@ -119,10 +136,16 @@ default, mode, or time-period profile. There are no arbitrary endpoint selectors
 a reverse-direction option.
 
 Hubitat imports start Paused and require device mapping plus explicit warning review.
-The saved import metadata contains a bounded, redacted audit of warning context and
-unmapped group/field names and counts. It does not retain raw unmapped values, source
-payloads, or credentials. Private export schemas and exact imported behavior remain
-partial until version-specific paired validation.
+The importer recognizes the observed Motion Lighting 1.6.5 `deviceList` export shape,
+including arbitrary per-mode color-temperature, dimmer, and switch participation,
+per-mode inactivity delays, additional off-only devices, lux thresholds, motion
+blockers, mode adjustment, manual-off lockout, and level override. This is the shape
+used by the six inspected legacy room apps; an imported room still cannot run until
+it is reviewed and explicitly resumed. The saved import metadata contains a bounded,
+redacted audit of warning context and unmapped group/field names and counts. It does
+not retain raw unmapped values, source payloads, or credentials. Unknown private
+fields remain warnings rather than being guessed, and exact imported behavior remains
+subject to version-specific paired validation.
 
 ## Actions
 
@@ -174,11 +197,12 @@ two-system harness retains matching traces and assertions. Obligations with a fi
 invariant additionally require retained literal assertions from each system as well
 as a direct cross-system comparison.
 
-Known open equivalence boundaries include Hubitat's conditional GUI/defaults, exact
-timer/collision/restart policies, mode bootstrap, opaque legacy exports, stateless
-button action/number semantics, physical-versus-digital event provenance, and Zigbee
-group packet behavior. The current manual-off latch clears on a real off-to-on event
-and can optionally clear on profile change; no manual-off timeout is claimed.
+Known open equivalence boundaries include Hubitat's remaining conditional
+GUI/default details, exact timer/collision/restart policies, unobserved private legacy
+exports, stateless button action/number semantics, physical-versus-digital event
+provenance, and Zigbee group packet behavior. The current manual-off latch clears on
+a real off-to-on event and can optionally clear on profile change; no manual-off
+timeout is claimed.
 
 Local contracts cover the HA-wide command-origin tracker, native fade routing for
 normal Activation and conventional Turn Off, and terminal-only handling of discrete

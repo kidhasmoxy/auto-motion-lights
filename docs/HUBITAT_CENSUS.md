@@ -13,6 +13,23 @@ do not run either system or prove that a behavior is implemented. Every case rem
 until paired traces from both systems satisfy every applicable obligation. Current case, feature,
 and criterion totals are computed from those JSON files and are not themselves a completeness claim.
 
+## Inspected legacy Motion Lighting rooms
+
+On 2026-07-21, six existing Motion Lighting 1.6.5 children were inspected on the
+non-production Hubitat and left paused. Together they exercise the migration shape
+the user needs: four named Hub modes (`Away`, `Day`, `Evening`, and `Night`), a
+variable subset of active modes per room, independent switch/dimmer/color-temperature
+participation, per-mode levels and Kelvin values, per-mode inactivity delays,
+off-only vacancy modes, additional off-only devices, lux-on and lux-off thresholds,
+additional motion off blockers, mode-change adjustment, manual-off lockout, and
+physical/digital level override choices.
+
+The Home Assistant importer decodes the observed fields from Export/Import/Clone's
+`deviceList` representation and creates independent profiles for every represented
+mode. A Home Mode value not represented by the source is deliberately left unmapped
+and inert. The source apps remain the behavioral oracle; this census and a successful
+import are not paired runtime proof.
+
 ## Room and device setup
 
 - Any number of Room Lights child automations; one room or arbitrary device set per child.
@@ -214,9 +231,10 @@ Coverage: `GM-P2-53`, `GM-P2-54`.
   local contracts; exact collision ordering, scheduler boundaries, and Hubitat coalescing policy
   remain unproven.
 - The importer recognizes Room Lighting, Motion Lighting, Mode Lighting, Group-2.1, Scene-1.2, and
-  Scene Transition inputs and initially pauses accepted mappings. Opaque private schemas, incomplete
-  mode mappings, and full pre/import/post-import behavioral equivalence remain unresolved; ambiguous
-  features are disabled for review rather than guessed.
+  Scene Transition inputs and initially pauses accepted mappings. The inspected Motion Lighting
+  1.6.5 `deviceList` shape has an explicit decoder and per-mode contracts. Other opaque private
+  schemas, incomplete mode mappings, and full pre/import/post-import behavioral equivalence remain
+  unresolved; ambiguous features are disabled for review rather than guessed.
 - The persisted import review audit is JSON-safe, redacted, and bounded. It retains warning context
   plus unmapped group/field names and counts, but not raw unmapped values, replacement rows, source
   payloads, or credentials. This auditability does not make an opaque private schema equivalent.
@@ -230,10 +248,11 @@ Coverage: `GM-P0-26`, `GM-P0-27`, `GM-P1-45`, `GM-P1-46`, `GM-P1-55`,
   tolerance, or transport detail.
 - Private Hubitat export schemas vary by app version. Unknown fields must be retained as warnings and
   disabled rather than guessed.
-- HA area bootstrap does not infer a Hubitat mode entity, Mode Lighting target tables, or exact
-  legacy mode/profile mappings.
-- The current HA options flow is split across pages and some fields are unconditional. Exact Hubitat
-  reveal rules, defaults, validation, and one-page Update behavior require pinned GUI comparison.
+- HA area bootstrap does not guess a mode entity. The selected Home Mode entity's options and
+  imported mappings are managed explicitly in the dedicated sidebar workspace.
+- The current HA UI uses a dedicated arbitrary-mode workspace plus options-flow pages for advanced
+  behavior; some advanced fields are unconditional. Exact Hubitat reveal rules, defaults,
+  validation, and one-page Update behavior require pinned GUI comparison.
 - Repeated HA `button.press` calls establish only local routing. Hubitat command/action/button-number
   semantics for stateless controllers remain unknown.
 - Home Assistant integrations vary in physical/digital context propagation and identical-state report

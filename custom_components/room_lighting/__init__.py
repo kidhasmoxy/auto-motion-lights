@@ -36,6 +36,7 @@ from .const import (
     VERSION,
 )
 from .controller import RoomLightingController, RoomLightingRuntime
+from .panel import async_register_frontend
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -74,6 +75,11 @@ CAPTURE_SERVICE_SCHEMA = vol.Schema(
 
 async def async_setup(hass: HomeAssistant, _config: dict[str, Any]) -> bool:
     """Register Room Lighting actions once for the integration."""
+
+    # The manifest guarantees HTTP/WebSocket availability in Home Assistant.
+    # The attribute guard keeps lightweight unit-test HomeAssistant objects usable.
+    if getattr(hass, "http", None) is not None:
+        await async_register_frontend(hass)
 
     def controller_for(call: ServiceCall) -> RoomLightingController:
         entry_id: str = call.data[ATTR_CONFIG_ENTRY_ID]
@@ -250,9 +256,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Migrate older entry layouts."""
-    if entry.version != 1 or entry.minor_version > 1:
+    if entry.version != 1 or entry.minor_version > 2:
         return False
 
-    if entry.minor_version < 1:
-        hass.config_entries.async_update_entry(entry, minor_version=1)
+    if entry.minor_version < 2:
+        hass.config_entries.async_update_entry(entry, minor_version=2)
     return True

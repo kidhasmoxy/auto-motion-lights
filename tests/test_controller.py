@@ -116,7 +116,7 @@ async def test_activation_resolves_numeric_target_entities_at_command_time(
         {
             "profile_strategy": "mode",
             "mode_entity": "select.room_mode",
-            "mode_profiles": {"Night": "night"},
+            "mode_profiles": {"Day": "default", "Night": "night"},
             "profiles": {
                 "night": {
                     "name": "Night",
@@ -1617,7 +1617,7 @@ async def test_delayed_activation_coalesces_latest_event_and_resolves_due_profil
         {
             "profile_strategy": "mode",
             "mode_entity": "input_select.mode",
-            "mode_profiles": {"Night": "night"},
+            "mode_profiles": {"Day": "default", "Night": "night"},
             "profiles": {
                 "default": {
                     "name": "Default",

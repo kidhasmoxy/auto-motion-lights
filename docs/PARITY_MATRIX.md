@@ -94,7 +94,7 @@ column is the parity verdict and remains authoritative.
 | GM-P1-31 | Presence arrival, everyone absent, and presence blockers | Implemented/local with unknown/unavailable fail-safe behavior | Unproven |
 | GM-P1-32 | Switch-origin filtering and activating-switch-only behavior | Implemented/live-dependent; origin metadata varies by integration | Unproven |
 | GM-P1-33 | Fixed/sun time, offsets, weekday, mode, midnight, DST, and Day Groups | Implemented/local | Unproven |
-| GM-P1-34 | Per-profile stay duration and in-flight retiming | Implemented/local | Unproven |
+| GM-P1-34 | Per-profile stay duration and in-flight retiming | Implemented/local; arbitrary Home Mode rows expose independent motion/contact stay enablement and duration in the dedicated mode workspace | Unproven |
 | GM-P1-35 | Full pre-activation restore | Implemented/local | Unproven |
 | GM-P1-36 | Global and per-profile preset-off capture/settings | Implemented/local; existing ordinary profiles can capture only their preset Turn Off table without replacing unrelated profile fields | Unproven |
 | GM-P1-37 | Preset transition, grace, hard-off, and cancellation | Partial/local; core cadence, grace scheduling, hard-off, and cancellation paths are tested, but every transition/grace/final-hard-off intervention boundary is not | Unproven |
@@ -109,7 +109,7 @@ column is the parity verdict and remains authoritative.
 | GM-P1-46 | Unknown/unavailable entities fail safe and recover predictably | Partial/local; focused fail-safe edges exist, but command skipping, retries, diagnostics, recovery resync, and driver behavior are not covered as one matrix | Unproven |
 | GM-P1-54 | Mode changes used explicitly as Activation and Turn Off means | Implemented/local; profile selection and operation dispatch exist, while exact pinned ordering and unchanged-value behavior require paired evidence | Unproven |
 | GM-P1-55 | Restart restores logical/profile/latch/snapshot/preexisting state surfaces | Partial/local; individual serialization paths exist, while every isolated and combined reset/restore policy requires paired restart evidence | Unproven |
-| GM-P1-56 | Per-profile Act, Off, and Force settings remain independent | Implemented/local; profile rows and routing exist, while the complete profile-switch/edit/command matrix is unproven | Unproven |
+| GM-P1-56 | Per-profile Act, Off, and Force settings remain independent | Implemented/local; the dedicated multi-room mode workspace round-trips independent Act/Off/Force/Type/target rows for every device and arbitrary mode, while the complete profile-switch/edit/command matrix is unproven | Unproven |
 | GM-P1-57 | Variable level and color-temperature targets and fallbacks | Implemented/local; dynamic target resolution exists, while sampling boundaries and invalid-value policies require paired proof | Unproven |
 | GM-P1-58 | Variable elapsed Turn Off duration and fallbacks | Implemented/local; entity-provided duration resolution exists, while unit, sampling, retiming, and invalid-value behavior require paired proof | Unproven |
 
@@ -142,7 +142,7 @@ column is the parity verdict and remains authoritative.
 | GM-LIVE-10 | Preset-transition stop switch | Partial/local; transition-kind scoping is tested, but polarity, boundary, retained value, reset/restart, and post-completion behavior are not | Unproven |
 | GM-LIVE-11 | Multi-device commands have no invented legacy metering delay | Implemented/live-dependent; no application sleep is introduced, while ordering, inter-command latency, reliability, and packet behavior require live traces | Unproven |
 | GM-LIVE-12 | Exhaustive current v1.2.3 menus, conditional fields, and historical ZGM opt-in migration | Partial/local; the census and split HA option pages cover most paths, but the lock-menu discrepancy, pre-2.3.3 ZGM migration, remaining unconditional fields, solar-period compatibility field, exact defaults, and validation map are not fully resolved one to one | Unproven |
-| GM-LIVE-13 | Legacy Room/Motion/Mode/Group/Scene/Transition import | Partial/local; conservative typed mapping, redaction, mandatory review, initially-paused safety, and a bounded persisted warning/unmapped-field audit are implemented, while opaque private schemas and full pre/post-import behavioral equivalence remain unresolved | Unproven |
+| GM-LIVE-13 | Legacy Room/Motion/Mode/Group/Scene/Transition import | Partial/local; conservative typed mapping, redaction, mandatory review, initially-paused safety, and a bounded persisted warning/unmapped-field audit are implemented. The observed Motion Lighting 1.6.5 `deviceList` schema now has explicit per-mode device/delay/lux/manual-behavior mapping tests; unobserved private fields and full pre/post-import behavioral equivalence remain unresolved | Unproven |
 | GM-LIVE-14 | Multi-device blocker and no-one-home semantics | Implemented/local | Unproven |
 | GM-LIVE-15 | Public-versus-pinned contact and lock direction claims | Partial/live-dependent; public feature-page directions conflict with the pinned menu census and every direction requires an explicit disposition and paired behavior result | Unproven |
 
@@ -155,11 +155,12 @@ presence cannot improve or reduce a Hubitat parity verdict.
 
 ## Known equivalence boundaries
 
-- Native Home Assistant configuration flows cannot reproduce Hubitat's HTML table
-  pixel-for-pixel. The workflow is split into room, device, activation, blocker,
-  Turn Off, behavior, profile, Day Group, period, transition, probe, and import
-  option pages using HA selectors. Some fields are currently unconditional, so the
-  exact current Hubitat reveal/default/validation map remains a live/UI gate.
+- The HA UI intentionally mirrors Hubitat's information architecture, not its exact
+  HTML or pixel-for-pixel layout. Initial scope and advanced behavior remain in
+  config/options flows, while an admin-only multi-room page owns the large arbitrary-
+  mode device matrix. New, missing, deliberately unmapped, and unavailable mode
+  values fail closed. Some advanced flow fields remain unconditional, so the exact
+  current Hubitat reveal/default/validation map remains a live/UI gate.
 - Hubitat's public feature page advertises contact-open/contact-closed and
   lock-locked/lock-unlocked directions more broadly than the pinned child menus
   observed in the census. Each source claim, pinned-version disposition, and HA path
@@ -169,17 +170,18 @@ presence cannot improve or reduce a Hubitat parity verdict.
   refresh additively discovers entities and then saves/reloads the entry. This is
   not yet evidence of Hubitat's single-page save/update/selector-refresh behavior.
 - Area bootstrap suggests eligible entities from the selected HA area. It does not
-  infer a Hubitat mode entity, reconstruct Mode Lighting tables, or establish exact
-  legacy mode/profile mappings; incomplete imported mode mappings remain disabled
-  for review.
+  guess a mode entity. The sidebar workspace discovers the selected entity's current
+  options and preserves configured orphan values; incomplete imported mode mappings
+  remain disabled for review.
 - Home Assistant capability metadata and native selectors do not guarantee that a
   real entity supports every exposed command. Permissive missing metadata and cover
   command support require explicit live validation.
-- Hubitat private export schemas vary. The importer only enables fields it can map
+- Hubitat private export schemas vary. The observed legacy Motion Lighting 1.6.5
+  schema used by the inspected rooms is decoded from `deviceList` and has local
+  per-mode mapping contracts. The importer only enables fields it can map
   unambiguously; unknown data is redacted, surfaced for mandatory review, and kept
-  inert. The stored review audit is bounded and redacted, but successful parsing or
-  auditability is not behavioral import parity; incomplete type inference and opaque
-  fields must remain visible rather than guessed.
+  inert. Successful parsing is not behavioral import parity, and opaque fields must
+  remain visible rather than guessed.
 - Physical-versus-digital event provenance and identical-state sensor reports are not
   uniform across Home Assistant integrations.
 - HA `button.press` can repeat a stateless output action, but it does not by itself

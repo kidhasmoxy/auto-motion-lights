@@ -465,7 +465,7 @@ def test_reserved_transition_profile_is_never_selectable_or_legacy_enabled() -> 
             datetime(2026, 7, 20, tzinfo=UTC),
             "Night",
         )
-        == "default"
+        == const.PROFILE_MODE_INACTIVE
     )
 
 

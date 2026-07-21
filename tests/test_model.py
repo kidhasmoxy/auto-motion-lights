@@ -184,6 +184,12 @@ class ProfileTests(unittest.TestCase):
             {
                 "profile_strategy": "mode",
                 "mode_profiles": {"Night": "night"},
+                "profiles": {
+                    "night": {
+                        "activation_targets": {},
+                        "off_targets": {},
+                    }
+                },
             }
         )
         self.assertEqual(
@@ -192,7 +198,7 @@ class ProfileTests(unittest.TestCase):
         )
         self.assertEqual(
             model.resolve_profile(config, datetime(2026, 7, 19, 12), "Away"),
-            "default",
+            model.PROFILE_MODE_INACTIVE,
         )
 
     def test_periods_are_start_points_and_wrap_midnight(self) -> None:

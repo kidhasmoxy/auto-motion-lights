@@ -40,6 +40,7 @@ from .const import (
     CONF_PERIOD_START_EVENT,
     CONF_PERIOD_START_OFFSET,
     DOMAIN,
+    PROFILE_MODE_INACTIVE,
     PROFILE_TRANSITION_SOURCE,
     STORAGE_KEY_PREFIX,
     STORAGE_VERSION,
@@ -436,6 +437,14 @@ class RoomLightingController:
         """Resolve one profile's device-control row, defaulting to the active one."""
         return settings_for_entity(
             self.config, profile_key or self.active_profile, entity_id
+        )
+
+    def _profile_has_activation_devices(self, profile_key: str | None = None) -> bool:
+        """Return whether a profile has at least one participating Act row."""
+        selected = profile_key or self.active_profile
+        return any(
+            settings_for_entity(self.config, selected, entity_id).get("activate", True)
+            for entity_id in self.config["controlled_entities"]
         )
 
     def _config_signature(self) -> str:
@@ -897,6 +906,15 @@ class RoomLightingController:
 
         if activation.get("do_not_activate") and not force:
             self._record_noop(reason, "Activation disabled by configuration")
+            return False
+
+        resolved_profile = self._resolve_profile()
+        self.flags.active_profile = resolved_profile
+        if resolved_profile == PROFILE_MODE_INACTIVE:
+            self._record_noop(
+                reason,
+                "The current mode has no configured Room Lighting profile",
+            )
             return False
 
         ignore_conditions = force or (
@@ -3648,6 +3666,11 @@ class RoomLightingController:
             self._notify()
             return
 
+        if entity_id == self.config.get("mode_entity"):
+            new_profile = self._resolve_profile()
+            if new_profile != self.flags.active_profile:
+                await self._async_profile_changed(new_profile)
+
         if new.state in {"unknown", "unavailable"}:
             if entity_id in set(
                 self.config["turn_off"].get("all_motion_entities", [])
@@ -3655,11 +3678,6 @@ class RoomLightingController:
                 self._update_stays_timers()
             self._notify()
             return
-
-        if entity_id == self.config.get("mode_entity"):
-            new_profile = self._resolve_profile()
-            if new_profile != self.flags.active_profile:
-                await self._async_profile_changed(new_profile)
 
         activation = self.config["activation"]
         turn_off = self.config["turn_off"]
@@ -3956,7 +3974,9 @@ class RoomLightingController:
         if self.config["behavior"].get("manual_off_reset_on_profile_change", False):
             self.flags.manual_off_latched = False
         self._update_stays_timers()
-        if self.config["behavior"].get("adjust_on_profile_change", False):
+        if self.config["behavior"].get(
+            "adjust_on_profile_change", False
+        ) and self._profile_has_activation_devices(new_profile):
             async with self._lock:
                 if (
                     not self._stopping
@@ -3986,9 +4006,22 @@ class RoomLightingController:
         start instants separate also lets a profile change recalculate an
         in-flight deadline instead of silently retaining the old duration.
         """
+        if self.active_profile == PROFILE_MODE_INACTIVE:
+            self._cancel_pending_stays()
+            self._notify_and_save()
+            return
+
         turn_off = self.config["turn_off"]
-        motion_entities = turn_off.get("all_motion_entities", [])
-        contact_entities = turn_off.get("all_contact_entities", [])
+        motion_entities = (
+            turn_off.get("all_motion_entities", [])
+            if self._stay_enabled("motion")
+            else []
+        )
+        contact_entities = (
+            turn_off.get("all_contact_entities", [])
+            if self._stay_enabled("contact")
+            else []
+        )
         motion_ready = bool(motion_entities) and self._all_off(motion_entities)
         contact_ready = bool(contact_entities) and self._all_off(contact_entities)
         wait_both = self.config["behavior"].get("wait_for_both", False)
@@ -4122,6 +4155,11 @@ class RoomLightingController:
             )
             or 0.0
         )
+
+    def _stay_enabled(self, kind: str) -> bool:
+        """Resolve whether a stays-based Turn Off participates in this profile."""
+        profile = self.config["profiles"].get(self.active_profile, {})
+        return bool(profile.get(f"{kind}_stay_enabled", True))
 
     def _refresh_elapsed_timer(self, context: Context | None) -> None:
         """Start or refresh elapsed Turn Off from first/last activation event."""
@@ -4453,13 +4491,7 @@ class RoomLightingController:
             if state is not None and state.state not in {"unknown", "unavailable"}:
                 mode_value = state.state
             elif self.config.get("profile_strategy") == "mode":
-                current = self.flags.active_profile
-                return (
-                    current
-                    if current in self.config.get("profiles", {})
-                    and current != PROFILE_TRANSITION_SOURCE
-                    else "default"
-                )
+                return PROFILE_MODE_INACTIVE
         resolved = resolve_profile(
             self.config,
             dt_util.now(),

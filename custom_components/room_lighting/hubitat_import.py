@@ -144,11 +144,32 @@ class LegacyMotionLightingInput:
     controlled_devices: tuple[str, ...]
     motion_sensors: tuple[str, ...]
     inactivity_seconds: float = 60.0
+    mode_entity: str | None = None
+    mode_values: tuple[str, ...] = ()
+    mode_targets: Mapping[str, Mapping[str, Mapping[str, Any]]] = field(
+        default_factory=dict
+    )
+    mode_off_targets: Mapping[str, Mapping[str, Mapping[str, Any]]] = field(
+        default_factory=dict
+    )
+    mode_activate_devices: Mapping[str, Mapping[str, bool]] = field(
+        default_factory=dict
+    )
+    mode_turn_off_devices: Mapping[str, Mapping[str, bool]] = field(
+        default_factory=dict
+    )
+    mode_force_devices: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    mode_motion_stay_seconds: Mapping[str, float] = field(default_factory=dict)
+    mode_contact_stay_seconds: Mapping[str, float] = field(default_factory=dict)
+    adjust_on_mode_change: bool = False
     activation_contact_sensors: tuple[str, ...] = ()
     contact_closed_turn_off_sensors: tuple[str, ...] = ()
     contact_stay_seconds: float = 60.0
     illuminance_sensors: tuple[str, ...] = ()
     illuminance_below: float | None = None
+    turn_off_illuminance_sensors: tuple[str, ...] = ()
+    illuminance_above: float | None = None
+    additional_motion_off_blockers: tuple[str, ...] = ()
     activation_switches: tuple[str, ...] = ()
     turn_off_switches: tuple[str, ...] = ()
     activation_delay_seconds: float = 0.0
@@ -156,6 +177,10 @@ class LegacyMotionLightingInput:
     activate_even_if_partial: bool = False
     turn_off_even_if_partial: bool = False
     manual_level_override: bool = False
+    manual_level_physical_only: bool = False
+    manual_off_lockout: bool = False
+    manual_off_reset_on_mode_change: bool = False
+    do_not_activate: bool = False
     do_not_turn_off: bool = False
     activation_blocked_modes: tuple[str, ...] = ()
     off_blocked_modes: tuple[str, ...] = ()
@@ -243,6 +268,13 @@ def _loads_json_text(text: str) -> Any:
                 # JSON string escapes have two backslashes at this layer and
                 # therefore retain one (``[\\\"1\\\"]`` -> ``[\"1\"]``).
                 candidate = candidate.replace(r"\"", '"')
+                continue
+            # Platform 2.5.0 Export/Import/Clone can emit nested enum arrays
+            # with every quote escaped twice (``[\\"Day\\"]``). That is not
+            # valid JSON. Repair exactly one escape layer only after the
+            # ordinary decoder rejected the document, then validate normally.
+            if r'\\"' in candidate:
+                candidate = candidate.replace(r'\\"', r"\"")
                 continue
             break
         if isinstance(decoded, str) and decoded.lstrip().startswith(("{", "[")):
@@ -1622,7 +1654,11 @@ def map_legacy_motion_lighting(
         warnings,
         "activation_switches",
     )
-    turn_off["any_motion_entities"] = list(activation["motion_entities"])
+    activation["do_not_activate"] = source.do_not_activate
+    # Legacy Motion Lighting's inactivity delay starts only after the selected
+    # motion set is inactive. Mapping it as ``any motion inactive`` bypasses
+    # the configured delay and can turn a multi-sensor room off prematurely.
+    turn_off["all_motion_entities"] = list(activation["motion_entities"])
     turn_off["motion_stay_seconds"] = max(0.0, float(source.inactivity_seconds))
     turn_off["all_contact_entities"] = _legacy_entities(
         source.contact_closed_turn_off_sensors,
@@ -1637,12 +1673,32 @@ def map_legacy_motion_lighting(
         warnings,
         "turn_off_switches",
     )
+    turn_off["illuminance_entities"] = _legacy_entities(
+        source.turn_off_illuminance_sensors,
+        device_entity_map,
+        warnings,
+        "turn_off_illuminance_sensors",
+    )
+    if source.illuminance_above is not None:
+        turn_off["illuminance_above"] = float(source.illuminance_above)
     turn_off["do_not_turn_off"] = source.do_not_turn_off
     behavior["activation_delay"] = max(0.0, float(source.activation_delay_seconds))
     behavior["off_delay"] = max(0.0, float(source.off_delay_seconds))
     behavior["activate_even_if_partial"] = source.activate_even_if_partial
     behavior["turn_off_even_if_partial"] = source.turn_off_even_if_partial
     behavior["manual_level_override"] = source.manual_level_override
+    behavior["manual_level_physical_only"] = source.manual_level_physical_only
+    behavior["manual_off_reset_on_profile_change"] = (
+        source.manual_off_reset_on_mode_change
+    )
+    behavior["adjust_on_profile_change"] = source.adjust_on_mode_change
+    config["activation_blockers"]["manual_off"] = source.manual_off_lockout
+    config["off_blockers"]["motion_entities"] = _legacy_entities(
+        source.additional_motion_off_blockers,
+        device_entity_map,
+        warnings,
+        "additional_motion_off_blockers",
+    )
     config["activation_blockers"]["mode_values"] = list(
         dict.fromkeys(source.activation_blocked_modes)
     )
@@ -1680,8 +1736,126 @@ def map_legacy_motion_lighting(
             target
         )
 
+    mode_names = list(
+        dict.fromkeys(
+            [
+                *source.mode_values,
+                *source.mode_targets,
+                *source.mode_off_targets,
+                *source.mode_activate_devices,
+                *source.mode_turn_off_devices,
+                *source.mode_force_devices,
+                *source.mode_motion_stay_seconds,
+                *source.mode_contact_stay_seconds,
+            ]
+        )
+    )
+    if mode_names or source.mode_entity is not None:
+        config["profile_strategy"] = "mode"
+        config["mode_entity"] = source.mode_entity
+        if source.mode_entity is None:
+            _warning(
+                warnings,
+                "mode_entity_required",
+                "mode_entity",
+                "Motion Lighting per-mode settings need a Home Assistant "
+                "select or input_select entity",
+            )
+
+        used_profiles = {"default"}
+        for raw_mode in mode_names:
+            mode = str(raw_mode)
+            profile_key = _slug(mode, used_profiles)
+            raw_targets = source.mode_targets.get(mode, {})
+            raw_off_targets = source.mode_off_targets.get(mode, {})
+            mode_activates = source.mode_activate_devices.get(mode, {})
+            mode_turns_off = source.mode_turn_off_devices.get(mode, {})
+            mode_force = set(
+                _legacy_entities(
+                    source.mode_force_devices.get(mode, ()),
+                    device_entity_map,
+                    warnings,
+                    f"mode_force_devices.{mode}",
+                )
+            )
+            targets: dict[str, dict[str, Any]] = {}
+            off_targets: dict[str, dict[str, Any]] = {}
+            profile_settings: dict[str, dict[str, Any]] = {}
+            for source_id, entity_id in resolved.items():
+                if source_id in raw_targets:
+                    targets[entity_id] = _safe_target(
+                        raw_targets[source_id],
+                        warnings,
+                        f"mode_targets.{mode}.{source_id}",
+                    )
+                if source_id in raw_off_targets:
+                    off_targets[entity_id] = _safe_target(
+                        raw_off_targets[source_id],
+                        warnings,
+                        f"mode_off_targets.{mode}.{source_id}",
+                    )
+                profile_settings[entity_id] = {
+                    "activate": bool(
+                        mode_activates.get(source_id, source_id in raw_targets)
+                    ),
+                    "turn_off": bool(
+                        mode_turns_off.get(
+                            source_id,
+                            source.turn_off_devices.get(source_id, True),
+                        )
+                    ),
+                    "force": entity_id in mode_force or entity_id in force,
+                    "control_as": config["device_settings"][entity_id].get(
+                        "control_as", "auto"
+                    ),
+                }
+
+            profile: dict[str, Any] = {
+                "name": mode,
+                "activation_targets": targets,
+                "off_targets": off_targets,
+                "device_settings": profile_settings,
+            }
+            if turn_off["all_motion_entities"]:
+                per_mode_motion = bool(source.mode_motion_stay_seconds)
+                profile["motion_stay_enabled"] = (
+                    mode in source.mode_motion_stay_seconds if per_mode_motion else True
+                )
+                profile["motion_stay_seconds"] = max(
+                    0.0,
+                    float(
+                        source.mode_motion_stay_seconds.get(
+                            mode, source.inactivity_seconds
+                        )
+                    ),
+                )
+            if turn_off["all_contact_entities"]:
+                per_mode_contact = bool(source.mode_contact_stay_seconds)
+                profile["contact_stay_enabled"] = (
+                    mode in source.mode_contact_stay_seconds
+                    if per_mode_contact
+                    else True
+                )
+                profile["contact_stay_seconds"] = max(
+                    0.0,
+                    float(
+                        source.mode_contact_stay_seconds.get(
+                            mode, source.contact_stay_seconds
+                        )
+                    ),
+                )
+            config["profiles"][profile_key] = profile
+            config["mode_profiles"][mode] = profile_key
+
     _apply_activator_type_inference(
-        config, config["profiles"]["default"]["activation_targets"], warnings
+        config,
+        _activator_inference_targets(
+            *(
+                profile.get("activation_targets", {})
+                for profile in config["profiles"].values()
+            )
+        ),
+        warnings,
     )
     config = normalize_config(config)
     unsupported = _unsupported_report(source.unsupported_settings, warnings)
@@ -1759,6 +1933,17 @@ def map_legacy_mode_lighting(
         profile_key = _slug(str(mode), used_profiles)
         targets: dict[str, dict[str, Any]] = {}
         off_targets: dict[str, dict[str, Any]] = {}
+        profile_settings: dict[str, dict[str, Any]] = {
+            entity_id: {
+                "activate": source_id in raw_targets,
+                "turn_off": True,
+                "force": False,
+                "control_as": config["device_settings"][entity_id].get(
+                    "control_as", "auto"
+                ),
+            }
+            for source_id, entity_id in resolved.items()
+        }
         for source_id, raw_target in raw_targets.items():
             entity_id = resolved.get(str(source_id))
             if entity_id is None:
@@ -1789,6 +1974,7 @@ def map_legacy_mode_lighting(
             "name": str(mode),
             "activation_targets": targets,
             "off_targets": off_targets,
+            "device_settings": profile_settings,
         }
         config["mode_profiles"][str(mode)] = profile_key
 
@@ -2024,6 +2210,263 @@ def _legacy_export_controlled_ids(
     return list(dict.fromkeys(item for item in ids if item and item != "None"))
 
 
+def _legacy_setting_device_ids(app: HubitatAppData, name: str) -> list[str]:
+    """Return source device IDs from value or Export/Import/Clone deviceList."""
+    setting = app.app_settings.get(name)
+    if setting is None:
+        return []
+    raw = setting.value
+    if raw in (None, "", []):
+        raw = setting.device_list
+    if isinstance(raw, Mapping):
+        values = raw.keys()
+    else:
+        values = _as_list(raw)
+    return list(
+        dict.fromkeys(
+            text for value in values if (text := str(value).strip()) and text != "None"
+        )
+    )
+
+
+def _legacy_setting_modes(app: HubitatAppData, name: str) -> list[str]:
+    """Return a de-duplicated enum/mode list from a legacy setting."""
+    setting = app.app_settings.get(name)
+    if setting is None:
+        return []
+    return list(
+        dict.fromkeys(
+            text for value in _as_list(setting.value) if (text := str(value).strip())
+        )
+    )
+
+
+def _legacy_setting_bool(app: HubitatAppData, name: str, default: bool = False) -> bool:
+    setting = app.app_settings.get(name)
+    if setting is None or setting.value in (None, ""):
+        return default
+    value = _as_bool(setting.value)
+    return default if value is None else value
+
+
+def _legacy_setting_number(
+    app: HubitatAppData, name: str, default: float | None = None
+) -> float | None:
+    setting = app.app_settings.get(name)
+    if setting is None or setting.value in (None, ""):
+        return default
+    try:
+        value = float(setting.value)
+    except (TypeError, ValueError):
+        return default
+    return value if math.isfinite(value) else default
+
+
+def _normalize_motion_lighting_export(
+    export: HubitatExport,
+    app_id: str,
+    *,
+    device_entity_map: Mapping[str, str] | None,
+    mode_entity: str | None,
+) -> ImportResult:
+    """Map the observed Motion Lighting 1.6.5 per-mode schema."""
+    app = export.apps[app_id]
+    ct_devices = _legacy_setting_device_ids(app, "ctM")
+    dimmer_devices = _legacy_setting_device_ids(app, "dimM")
+    switch_devices = _legacy_setting_device_ids(app, "switchM")
+    color_devices = _legacy_setting_device_ids(app, "colorM")
+    button_devices = _legacy_setting_device_ids(app, "pushM")
+    additional_off = _legacy_setting_device_ids(app, "switchesOff")
+    controlled = list(
+        dict.fromkeys(
+            [
+                *ct_devices,
+                *dimmer_devices,
+                *switch_devices,
+                *additional_off,
+            ]
+        )
+    )
+
+    ct_modes = _legacy_setting_modes(app, "ctModes")
+    dimmer_modes = _legacy_setting_modes(app, "dimmerModes")
+    switch_modes = _legacy_setting_modes(app, "switchModes")
+    delay_modes = _legacy_setting_modes(app, "delayModes")
+    mode_values = list(
+        dict.fromkeys([*ct_modes, *dimmer_modes, *switch_modes, *delay_modes])
+    )
+    mode_targets: dict[str, dict[str, dict[str, Any]]] = {
+        mode: {} for mode in mode_values
+    }
+    for mode in ct_modes:
+        temperature = _legacy_setting_number(app, f"temp{mode}")
+        level = _legacy_setting_number(app, f"temp{mode}_Level")
+        if temperature is None:
+            continue
+        target: dict[str, Any] = {
+            "state": "on",
+            "color_temp_kelvin": temperature,
+        }
+        if level is not None:
+            target["brightness_pct"] = level
+        for source_id in ct_devices:
+            mode_targets[mode][source_id] = deepcopy(target)
+    for mode in dimmer_modes:
+        level = _legacy_setting_number(app, f"level{mode}")
+        if level is None:
+            continue
+        for source_id in dimmer_devices:
+            mode_targets[mode][source_id] = {
+                "state": "on",
+                "brightness_pct": level,
+            }
+    for mode in switch_modes:
+        for source_id in switch_devices:
+            mode_targets[mode][source_id] = {"state": "on"}
+
+    use_mode_delay = _legacy_setting_bool(app, "useModeDelay")
+    standard_delay = max(
+        0.0, (_legacy_setting_number(app, "offDelay", 1.0) or 0.0) * 60
+    )
+    mode_stays = (
+        {
+            mode: max(
+                0.0,
+                (
+                    _legacy_setting_number(app, f"offDelay{mode}", standard_delay / 60)
+                    or 0.0
+                )
+                * 60,
+            )
+            for mode in delay_modes
+        }
+        if use_mode_delay
+        else {}
+    )
+    active_sources = set(
+        source_id for targets in mode_targets.values() for source_id in targets
+    )
+    activate_devices = {
+        source_id: source_id in active_sources for source_id in controlled
+    }
+    turn_off_devices = {source_id: True for source_id in controlled}
+    off_only_mode = any(not mode_targets.get(mode) for mode in mode_stays)
+
+    known_names = {
+        "origLabel",
+        "activeMotions",
+        "ctM",
+        "ctModes",
+        "dimM",
+        "dimmerModes",
+        "switchM",
+        "switchModes",
+        "switchesOff",
+        "useModes",
+        "useModeDelay",
+        "delayModes",
+        "offDelay",
+        "offModes",
+        "luxDev",
+        "luxLev",
+        "luxDevOff",
+        "luxLevOff",
+        "inactiveMotions",
+        "dontTurnOn",
+        "clearOnMode",
+        "modesAdjust",
+        "overrideEnable",
+        "overrideLevel",
+        "overridePhysical",
+        "switchesActivate",
+        "switchesTurnOff",
+        "contactsActivate",
+        "contactsTurnOff",
+        "doTurnOn",
+        "doTurnOff",
+        "alexaName",
+        "logging",
+    }
+    for mode in mode_values:
+        known_names.update(
+            {
+                f"temp{mode}",
+                f"temp{mode}_Level",
+                f"level{mode}",
+                f"offDelay{mode}",
+            }
+        )
+    unsupported: dict[str, Any] = {}
+    for name, setting in app.app_settings.items():
+        if name in known_names:
+            continue
+        value = setting.value
+        if value in (None, "", [], {}):
+            device_ids = _legacy_setting_device_ids(app, name)
+            if not device_ids:
+                continue
+            value = device_ids
+        unsupported[name] = value
+    if color_devices:
+        unsupported["colorM"] = color_devices
+    if button_devices:
+        unsupported["pushM"] = button_devices
+
+    source = LegacyMotionLightingInput(
+        name=_legacy_export_name(export, app_id, app),
+        controlled_devices=tuple(controlled),
+        motion_sensors=tuple(_legacy_setting_device_ids(app, "activeMotions")),
+        inactivity_seconds=standard_delay,
+        mode_entity=mode_entity,
+        mode_values=tuple(mode_values),
+        mode_targets=mode_targets,
+        mode_motion_stay_seconds=mode_stays,
+        adjust_on_mode_change=_legacy_setting_bool(app, "modesAdjust"),
+        activation_contact_sensors=tuple(
+            _legacy_setting_device_ids(app, "contactsActivate")
+        ),
+        contact_closed_turn_off_sensors=tuple(
+            _legacy_setting_device_ids(app, "contactsTurnOff")
+        ),
+        illuminance_sensors=tuple(_legacy_setting_device_ids(app, "luxDev")),
+        illuminance_below=_legacy_setting_number(app, "luxLev"),
+        turn_off_illuminance_sensors=tuple(
+            _legacy_setting_device_ids(app, "luxDevOff")
+        ),
+        illuminance_above=_legacy_setting_number(app, "luxLevOff"),
+        additional_motion_off_blockers=tuple(
+            _legacy_setting_device_ids(app, "inactiveMotions")
+        ),
+        activation_switches=tuple(_legacy_setting_device_ids(app, "switchesActivate")),
+        turn_off_switches=tuple(_legacy_setting_device_ids(app, "switchesTurnOff")),
+        turn_off_even_if_partial=off_only_mode,
+        manual_level_override=(
+            _legacy_setting_bool(app, "overrideEnable")
+            and _legacy_setting_bool(app, "overrideLevel")
+        ),
+        manual_level_physical_only=_legacy_setting_bool(app, "overridePhysical"),
+        manual_off_lockout=_legacy_setting_bool(app, "dontTurnOn"),
+        manual_off_reset_on_mode_change=_legacy_setting_bool(app, "clearOnMode"),
+        do_not_activate=not _legacy_setting_bool(app, "doTurnOn", True),
+        do_not_turn_off=not _legacy_setting_bool(app, "doTurnOff", True),
+        off_blocked_modes=tuple(_legacy_setting_modes(app, "offModes")),
+        default_targets={source_id: {"state": "on"} for source_id in controlled},
+        activate_devices=activate_devices,
+        turn_off_devices=turn_off_devices,
+        unsupported_settings=unsupported,
+    )
+    result = map_legacy_motion_lighting(source, device_entity_map=device_entity_map)
+    result.source_app_id = app_id
+    result.config["import_metadata"].update(
+        {
+            "source_app_id": app_id,
+            "schema": "motion_lighting_1.6.5_observed",
+            "device_entity_map": deepcopy(dict(device_entity_map or {})),
+        }
+    )
+    return result
+
+
 def _normalize_legacy_hubitat_export(
     export: HubitatExport,
     app_id: str,
@@ -2212,6 +2655,13 @@ def normalize_hubitat_lighting_export(
             app_id=selected_id,
             device_entity_map=device_entity_map,
             room_area_map=room_area_map,
+            mode_entity=mode_entity,
+        )
+    if source_kind == "motion_lighting":
+        return _normalize_motion_lighting_export(
+            export,
+            selected_id,
+            device_entity_map=device_entity_map,
             mode_entity=mode_entity,
         )
     return _normalize_legacy_hubitat_export(
