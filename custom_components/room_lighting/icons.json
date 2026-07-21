@@ -1,0 +1,84 @@
+{
+  "entity": {
+    "light": {
+      "activator": {
+        "default": "mdi:lightbulb-group"
+      }
+    },
+    "switch": {
+      "automatic_activation": {
+        "default": "mdi:motion-sensor"
+      },
+      "activator_switch": {
+        "default": "mdi:light-switch"
+      }
+    },
+    "button": {
+      "test_activate": {
+        "default": "mdi:lightbulb-on"
+      },
+      "test_turn_off": {
+        "default": "mdi:lightbulb-off"
+      },
+      "update": {
+        "default": "mdi:refresh"
+      },
+      "capture": {
+        "default": "mdi:camera-iris"
+      },
+      "stop_transition": {
+        "default": "mdi:stop-circle-outline"
+      },
+      "activator_push": {
+        "default": "mdi:gesture-tap-button"
+      }
+    },
+    "cover": {
+      "activator_shade": {
+        "default": "mdi:blinds-horizontal"
+      }
+    },
+    "sensor": {
+      "status": {
+        "default": "mdi:home-lightbulb-outline",
+        "state": {
+          "activated": "mdi:lightbulb-group",
+          "off": "mdi:lightbulb-group-off",
+          "paused": "mdi:motion-sensor-off"
+        }
+      }
+    }
+  },
+  "services": {
+    "activate": {
+      "service": "mdi:lightbulb-on"
+    },
+    "turn_off": {
+      "service": "mdi:lightbulb-off"
+    },
+    "toggle": {
+      "service": "mdi:lightbulb-auto"
+    },
+    "test_activate": {
+      "service": "mdi:test-tube"
+    },
+    "test_turn_off": {
+      "service": "mdi:test-tube-off"
+    },
+    "enable": {
+      "service": "mdi:play-circle-outline"
+    },
+    "disable": {
+      "service": "mdi:pause-circle-outline"
+    },
+    "evaluate": {
+      "service": "mdi:refresh"
+    },
+    "capture": {
+      "service": "mdi:camera-iris"
+    },
+    "stop_transition": {
+      "service": "mdi:stop-circle-outline"
+    }
+  }
+}

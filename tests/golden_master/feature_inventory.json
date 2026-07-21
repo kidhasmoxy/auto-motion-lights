@@ -1,0 +1,849 @@
+{
+  "schema_version": 1,
+  "inventory_status": "coverage-only-unproven",
+  "description": "Source-aware Hubitat Room Lighting feature inventory. A case mapping means only that the case contains the intended proof obligation; it is not evidence that either implementation matches the source or the other system.",
+  "sources": [
+    {
+      "source_id": "HUBITAT-OFFICIAL-DOCS",
+      "publisher": "Hubitat, Inc.",
+      "source_type": "official_documentation",
+      "authoritative": true,
+      "title": "Room Lighting",
+      "locator": "https://docs2.hubitat.com/en/apps/room-lighting",
+      "version_scope": "Public documentation; behavior requiring a pinned version remains live-unproven"
+    },
+    {
+      "source_id": "HUBITAT-OFFICIAL-FEATURE-PAGE",
+      "publisher": "Hubitat, Inc.",
+      "source_type": "official_feature_page",
+      "authoritative": true,
+      "title": "Room Lighting automation feature page",
+      "locator": "https://hubitat.com/home-automation/room-lighting",
+      "version_scope": "Public feature summary; direction choices are reconciled by the pinned menu census"
+    },
+    {
+      "source_id": "HUBITAT-PINNED-LIVE-1.2.3",
+      "publisher": "Hubitat, Inc.",
+      "source_type": "pinned_live_inspection",
+      "authoritative": true,
+      "title": "Isolated Room Lighting child-app inspection",
+      "locator": "docs/HUBITAT_CENSUS.md",
+      "version_scope": "Hubitat platform 2.5.0.159; Room Lighting child app 1.2.3 dated 2025-06-26"
+    },
+    {
+      "source_id": "HUBITAT-STAFF-LEGACY-IMPORT",
+      "publisher": "Hubitat, Inc.",
+      "source_type": "official_staff_post",
+      "authoritative": true,
+      "title": "Importing Lighting Apps into Room Lighting",
+      "locator": "https://community.hubitat.com/t/importing-lighting-apps-into-room-lighting/93365",
+      "version_scope": "Staff-described legacy import behavior"
+    },
+    {
+      "source_id": "HUBITAT-STAFF-ZIGBEE-GROUP",
+      "publisher": "Hubitat, Inc.",
+      "source_type": "official_staff_post",
+      "authoritative": true,
+      "title": "Zigbee Group Messaging in Room Lights",
+      "locator": "https://community.hubitat.com/t/zigbee-group-messaging-in-room-lights/99766",
+      "version_scope": "Staff-described Activator scope; transport details remain packet-capture dependent"
+    },
+    {
+      "source_id": "HUBITAT-STAFF-ACTIVATOR-ON",
+      "publisher": "Hubitat, Inc.",
+      "source_type": "official_staff_post",
+      "authoritative": true,
+      "title": "Activator device On does not do the same thing as Activate",
+      "locator": "https://community.hubitat.com/t/activator-device-on-does-not-do-the-same-thing-as-activate-button-in-rl-app/105397",
+      "version_scope": "Staff-described Activator On versus captured Activate behavior"
+    },
+    {
+      "source_id": "HUBITAT-STAFF-TEST-ACTIVATE",
+      "publisher": "Hubitat, Inc.",
+      "source_type": "official_staff_post",
+      "authoritative": true,
+      "title": "In-app Activate ignores restrictions and current state",
+      "locator": "https://community.hubitat.com/t/room-lighting-not-turning-on-all-lights/108976",
+      "version_scope": "Staff-described in-app test-control behavior; paired live evidence remains required"
+    }
+  ],
+  "features": [
+    {
+      "feature_id": "HUB-RL-SETUP-001",
+      "category": "room_and_device_setup",
+      "title": "Any number of independent Room Lights child automations",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-27"]
+    },
+    {
+      "feature_id": "HUB-RL-SETUP-002",
+      "category": "room_and_device_setup",
+      "title": "Single-room bootstrap suggests a name, devices, means, and captured values",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-01"]
+    },
+    {
+      "feature_id": "HUB-RL-SETUP-003",
+      "category": "room_and_device_setup",
+      "title": "Multiple-room bootstrap unions and de-duplicates suggestions",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-01"]
+    },
+    {
+      "feature_id": "HUB-RL-SETUP-004",
+      "category": "room_and_device_setup",
+      "title": "Controlled RGB and RGBW lights",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-40", "GM-LIVE-02"]
+    },
+    {
+      "feature_id": "HUB-RL-SETUP-005",
+      "category": "room_and_device_setup",
+      "title": "Controlled color-temperature, dimmer, and switch devices",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-01", "GM-P1-40", "GM-LIVE-02"]
+    },
+    {
+      "feature_id": "HUB-RL-SETUP-006",
+      "category": "room_and_device_setup",
+      "title": "Controlled shade and blind position and tilt",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-40", "GM-LIVE-02"]
+    },
+    {
+      "feature_id": "HUB-RL-SETUP-007",
+      "category": "room_and_device_setup",
+      "title": "Stateless button-controller outputs on Activation and Turn Off",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-05"]
+    },
+    {
+      "feature_id": "HUB-RL-SETUP-008",
+      "category": "room_and_device_setup",
+      "title": "Per-device Type coercion",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-02"]
+    },
+    {
+      "feature_id": "HUB-RL-SETUP-009",
+      "category": "room_and_device_setup",
+      "title": "Independent per-device Act and Off participation",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-03"]
+    },
+    {
+      "feature_id": "HUB-RL-SETUP-010",
+      "category": "room_and_device_setup",
+      "title": "Per-device Force bypasses reported-state command optimization",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-10"]
+    },
+    {
+      "feature_id": "HUB-RL-SETUP-011",
+      "category": "room_and_device_setup",
+      "title": "Manual setup probe and no-report marker",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-03"]
+    },
+    {
+      "feature_id": "HUB-RL-SETUP-012",
+      "category": "room_and_device_setup",
+      "title": "Initial capture and explicit re-capture preserve unrelated rows",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-41"]
+    },
+    {
+      "feature_id": "HUB-RL-SETUP-013",
+      "category": "room_and_device_setup",
+      "title": "Activation may intentionally target a member off",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-04"]
+    },
+    {
+      "feature_id": "HUB-RL-SETUP-014",
+      "category": "room_and_device_setup",
+      "title": "Fixed and variable brightness and color-temperature targets",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-57"]
+    },
+    {
+      "feature_id": "HUB-RL-PROFILE-001",
+      "category": "profiles_periods_and_capture",
+      "title": "Default, mode-selected, and time-period-selected device tables",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-33", "GM-P1-34"]
+    },
+    {
+      "feature_id": "HUB-RL-PROFILE-002",
+      "category": "profiles_periods_and_capture",
+      "title": "Per-profile Act, Off, and Force participation",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-56"]
+    },
+    {
+      "feature_id": "HUB-RL-PROFILE-003",
+      "category": "profiles_periods_and_capture",
+      "title": "Per-profile Activation targets, preset-off targets, and stay durations",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-34", "GM-P1-36", "GM-P1-56"]
+    },
+    {
+      "feature_id": "HUB-RL-PROFILE-004",
+      "category": "profiles_periods_and_capture",
+      "title": "Fixed-time, sunrise, and sunset period starts with offsets",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-33"]
+    },
+    {
+      "feature_id": "HUB-RL-PROFILE-005",
+      "category": "profiles_periods_and_capture",
+      "title": "Named Day Groups reusable by multiple periods",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-33"]
+    },
+    {
+      "feature_id": "HUB-RL-PROFILE-006",
+      "category": "profiles_periods_and_capture",
+      "title": "Profile adjustment applies only while the room is active",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-24"]
+    },
+    {
+      "feature_id": "HUB-RL-PROFILE-007",
+      "category": "profiles_periods_and_capture",
+      "title": "Profile changes during pending operations resolve against the correct table",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P2-50"]
+    },
+    {
+      "feature_id": "HUB-RL-PROFILE-008",
+      "category": "profiles_periods_and_capture",
+      "title": "Optional Capture Device child exposes a command that captures current values into the active profile",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-41"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-001",
+      "category": "means_to_activate",
+      "title": "Motion becomes active",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-01", "GM-P0-05"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-002",
+      "category": "means_to_activate",
+      "title": "Contact opens",
+      "source_refs": ["HUBITAT-OFFICIAL-FEATURE-PAGE", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-05", "GM-LIVE-15"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-003",
+      "category": "means_to_activate",
+      "title": "Illuminance falls and matching reports are evaluated",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-30"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-004",
+      "category": "means_to_activate",
+      "title": "Switch turns on, with optional physical-only filtering",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-05", "GM-P1-32"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-005",
+      "category": "means_to_activate",
+      "title": "Switch turns off, with optional physical-only filtering",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-32"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-006",
+      "category": "means_to_activate",
+      "title": "Button is pressed",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-05", "GM-P2-47"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-007",
+      "category": "means_to_activate",
+      "title": "Button toggle alternates logical operation by press",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P2-47"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-008",
+      "category": "means_to_activate",
+      "title": "Fixed-time and sun-time activation",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-33"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-009",
+      "category": "means_to_activate",
+      "title": "Days-of-week activation schedule",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-33"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-010",
+      "category": "means_to_activate",
+      "title": "Someone arrives",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-31"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-011",
+      "category": "means_to_activate",
+      "title": "Acceleration becomes active",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P2-47"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-012",
+      "category": "means_to_activate",
+      "title": "Lock unlocks in the pinned Activation menu",
+      "source_refs": ["HUBITAT-OFFICIAL-FEATURE-PAGE", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P2-47", "GM-LIVE-15"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-013",
+      "category": "means_to_activate",
+      "title": "Mode becomes",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-54"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-014",
+      "category": "means_to_activate",
+      "title": "Create Transition activation",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P2-48"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-015",
+      "category": "means_to_activate",
+      "title": "Custom-attribute activation operators",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P2-47"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-016",
+      "category": "means_to_activate",
+      "title": "Don't Activate vacancy behavior",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-16"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-017",
+      "category": "means_to_activate",
+      "title": "Multiple Activation means are OR alternatives",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-05"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-018",
+      "category": "means_to_activate",
+      "title": "Delay Activation retains an accepted event without requiring source persistence",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-19", "GM-P2-51"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-019",
+      "category": "means_to_activate",
+      "title": "Logical-state optimization and partial reactivation",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-08"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-020",
+      "category": "means_to_activate",
+      "title": "In-app Test Activate bypasses restrictions and current-state optimization",
+      "source_refs": ["HUBITAT-STAFF-TEST-ACTIVATE", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-04", "GM-P0-25"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATE-021",
+      "category": "means_to_activate",
+      "title": "Activate only the switch whose accepted event triggered Activation",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-32"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-001",
+      "category": "means_to_turn_off",
+      "title": "Any motion becomes inactive",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-13"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-002",
+      "category": "means_to_turn_off",
+      "title": "All selected motion stays inactive",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-11", "GM-P0-12"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-003",
+      "category": "means_to_turn_off",
+      "title": "Any contact closes immediately",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-28", "GM-LIVE-15"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-004",
+      "category": "means_to_turn_off",
+      "title": "All selected contacts stay closed",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-28"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-005",
+      "category": "means_to_turn_off",
+      "title": "Illuminance rises",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-30"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-006",
+      "category": "means_to_turn_off",
+      "title": "Switch turns on, with optional physical-only filtering",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-32"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-007",
+      "category": "means_to_turn_off",
+      "title": "Switch turns off, with optional physical-only filtering",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-32"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-008",
+      "category": "means_to_turn_off",
+      "title": "Button-press Turn Off operators",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P2-47"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-009",
+      "category": "means_to_turn_off",
+      "title": "Fixed-time and sun-time Turn Off",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-33"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-010",
+      "category": "means_to_turn_off",
+      "title": "Days-of-week Turn Off schedule",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-33"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-011",
+      "category": "means_to_turn_off",
+      "title": "Fixed elapsed duration from first or most-recent activation",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-09"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-012",
+      "category": "means_to_turn_off",
+      "title": "Variable-provided elapsed duration and invalid-source fallback",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-58"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-013",
+      "category": "means_to_turn_off",
+      "title": "Everyone has left",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-31"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-014",
+      "category": "means_to_turn_off",
+      "title": "Mode becomes",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-54"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-015",
+      "category": "means_to_turn_off",
+      "title": "Custom-attribute Turn Off operators",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P2-47"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-016",
+      "category": "means_to_turn_off",
+      "title": "Don't Turn Off suppresses ordinary automatic Turn Off",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-43"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-017",
+      "category": "means_to_turn_off",
+      "title": "Motion and contact stays run independently or wait for both",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-29"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-018",
+      "category": "means_to_turn_off",
+      "title": "Longer independently elapsed stay controls wait-for-both completion",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-29", "GM-P1-34"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-019",
+      "category": "means_to_turn_off",
+      "title": "Public contact and lock direction claims are reconciled against the pinned menus",
+      "source_refs": ["HUBITAT-OFFICIAL-FEATURE-PAGE", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-15"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-020",
+      "category": "means_to_turn_off",
+      "title": "In-app Test Turn Off behavior and restriction bypass",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-04", "GM-P0-25"]
+    },
+    {
+      "feature_id": "HUB-RL-TURNOFF-021",
+      "category": "means_to_turn_off",
+      "title": "Turn Off even if already partially off performs vacancy cleanup without prior Activation",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-16"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-001",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "Activation conditions are OR blockers and never triggers",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-06", "GM-P0-07"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-002",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "Turn Off conditions are OR blockers and never triggers",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-18"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-003",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "Complete Activation and Turn Off condition-family and operator menus",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-12", "GM-LIVE-14"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-004",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "Multi-device switch, contact, and illuminance blocker aggregation",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-14"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-005",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "No One Home blocks only when none of the selected presence devices is present",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-31", "GM-LIVE-14"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-006",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "Independent Disable and Re-Enable event latches for Activation and Turn Off",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-17"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-007",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "Complete Disable and Re-Enable event-family menu inventory",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-17", "GM-LIVE-12"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-008",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "App Pause is separate from operation latches and blocks both operations",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-25"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-009",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "Manual Turn Off lockout clears on a real manual-on event and supports profile reset",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-22"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-010",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "Manual level override blocks configured motion-inactive Turn Off sources",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-23"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-011",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "Stays Pending blocks unrelated Turn Off paths",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-14"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-012",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "Currently active motion blocks unrelated Turn Off paths",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-15"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-013",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "Preserve devices already on before Activation",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-35"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-014",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "All-off indicator switches reconcile logical state",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-21"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-015",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "Manual-level override can require a physical-origin level event",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-23"]
+    },
+    {
+      "feature_id": "HUB-RL-CONDITION-016",
+      "category": "conditions_latches_and_manual_behavior",
+      "title": "Configured all-off event clears manual-level override",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-23"]
+    },
+    {
+      "feature_id": "HUB-RL-METHOD-001",
+      "category": "turn_off_methods_and_transitions",
+      "title": "Conventional hard off",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-37", "GM-P1-38"]
+    },
+    {
+      "feature_id": "HUB-RL-METHOD-002",
+      "category": "turn_off_methods_and_transitions",
+      "title": "Restore complete pre-Activation state",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-35"]
+    },
+    {
+      "feature_id": "HUB-RL-METHOD-003",
+      "category": "turn_off_methods_and_transitions",
+      "title": "Global and per-profile preset-off targets",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-36"]
+    },
+    {
+      "feature_id": "HUB-RL-METHOD-004",
+      "category": "turn_off_methods_and_transitions",
+      "title": "Native device fade time",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-38", "GM-LIVE-09"]
+    },
+    {
+      "feature_id": "HUB-RL-METHOD-005",
+      "category": "turn_off_methods_and_transitions",
+      "title": "App-driven Activation and preset-off software transitions",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-39", "GM-LIVE-09"]
+    },
+    {
+      "feature_id": "HUB-RL-METHOD-006",
+      "category": "turn_off_methods_and_transitions",
+      "title": "Preset-off grace holds the preset before hard off",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-37"]
+    },
+    {
+      "feature_id": "HUB-RL-METHOD-007",
+      "category": "turn_off_methods_and_transitions",
+      "title": "Optional switch stops a preset-off transition",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-10"]
+    },
+    {
+      "feature_id": "HUB-RL-METHOD-008",
+      "category": "turn_off_methods_and_transitions",
+      "title": "Create Transition uses captured source table T and the current Activation target",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P2-48"]
+    },
+    {
+      "feature_id": "HUB-RL-METHOD-009",
+      "category": "turn_off_methods_and_transitions",
+      "title": "New Activation cancels only the applicable pending Turn Off work",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-20"]
+    },
+    {
+      "feature_id": "HUB-RL-METHOD-010",
+      "category": "turn_off_methods_and_transitions",
+      "title": "Simultaneous operations and repeated delays have defined collision behavior",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P2-49", "GM-P2-51"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATOR-001",
+      "category": "activator_and_indicator",
+      "title": "Activator Switch, Dimmer, Bulb, Full, and Shade command surfaces",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-42"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATOR-002",
+      "category": "activator_and_indicator",
+      "title": "Plain Activator On normally applies the captured table",
+      "source_refs": ["HUBITAT-STAFF-ACTIVATOR-ON", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-07"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATOR-003",
+      "category": "activator_and_indicator",
+      "title": "Activate as Group changes Activator On to plain-on semantics",
+      "source_refs": ["HUBITAT-STAFF-ACTIVATOR-ON", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-06"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATOR-004",
+      "category": "activator_and_indicator",
+      "title": "Activator level, color, color-temperature, and position override table values",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-42", "GM-LIVE-07"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATOR-005",
+      "category": "activator_and_indicator",
+      "title": "Activator condition-bypass choices are narrowly scoped",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-43"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATOR-006",
+      "category": "activator_and_indicator",
+      "title": "Indicator mode tracks last Activator command",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-02", "GM-P1-44"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATOR-007",
+      "category": "activator_and_indicator",
+      "title": "Indicator modes All On, Any On, and All Set",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-44", "GM-P2-52"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATOR-008",
+      "category": "activator_and_indicator",
+      "title": "Indicator-only members influence state without receiving operation commands",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-08"]
+    },
+    {
+      "feature_id": "HUB-RL-ACTIVATOR-009",
+      "category": "activator_and_indicator",
+      "title": "Activator child creation is optional and supports the Hubitat-equivalent default and custom name",
+      "source_refs": ["HUBITAT-OFFICIAL-DOCS", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-42"]
+    },
+    {
+      "feature_id": "HUB-RL-ZGM-001",
+      "category": "zigbee_group_messaging",
+      "title": "Zigbee Group Messaging applies only to eligible Activator commands",
+      "source_refs": ["HUBITAT-STAFF-ZIGBEE-GROUP", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P2-53"]
+    },
+    {
+      "feature_id": "HUB-RL-ZGM-002",
+      "category": "zigbee_group_messaging",
+      "title": "Mixed groups combine one Zigbee group command with individual commands",
+      "source_refs": ["HUBITAT-STAFF-ZIGBEE-GROUP", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P2-53"]
+    },
+    {
+      "feature_id": "HUB-RL-ZGM-003",
+      "category": "zigbee_group_messaging",
+      "title": "Group IDs, retries, acknowledgements, latency, and failed-member outcomes require packet-level comparison",
+      "source_refs": ["HUBITAT-STAFF-ZIGBEE-GROUP", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P2-54"]
+    },
+    {
+      "feature_id": "HUB-RL-ZGM-004",
+      "category": "zigbee_group_messaging",
+      "title": "Opening a pre-2.3.3 child deselects legacy opt-out ZGM until it is affirmatively re-enabled",
+      "source_refs": ["HUBITAT-STAFF-ZIGBEE-GROUP"],
+      "case_ids": ["GM-LIVE-12"]
+    },
+    {
+      "feature_id": "HUB-RL-LIFECYCLE-001",
+      "category": "lifecycle_concurrency_and_import",
+      "title": "Update saves, resubscribes, reschedules, and discovers newly eligible devices",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-04"]
+    },
+    {
+      "feature_id": "HUB-RL-LIFECYCLE-002",
+      "category": "lifecycle_concurrency_and_import",
+      "title": "No legacy metering delay in current multi-device command bursts",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-11"]
+    },
+    {
+      "feature_id": "HUB-RL-LIFECYCLE-003",
+      "category": "lifecycle_concurrency_and_import",
+      "title": "Complete current menu, default, constraint, and conditional-field census",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-12"]
+    },
+    {
+      "feature_id": "HUB-RL-LIFECYCLE-004",
+      "category": "lifecycle_concurrency_and_import",
+      "title": "Controller-origin commands do not recursively retrigger a room",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-26"]
+    },
+    {
+      "feature_id": "HUB-RL-LIFECYCLE-005",
+      "category": "lifecycle_concurrency_and_import",
+      "title": "Shared devices preserve room isolation and deterministic arbitration",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P0-27"]
+    },
+    {
+      "feature_id": "HUB-RL-LIFECYCLE-006",
+      "category": "lifecycle_concurrency_and_import",
+      "title": "Reload and restart restore flags, snapshots, and pending work",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-45", "GM-P1-55"]
+    },
+    {
+      "feature_id": "HUB-RL-LIFECYCLE-007",
+      "category": "lifecycle_concurrency_and_import",
+      "title": "Unavailable devices fail safe and recover without unmatched commands",
+      "source_refs": ["HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-P1-46"]
+    },
+    {
+      "feature_id": "HUB-RL-LIFECYCLE-008",
+      "category": "lifecycle_concurrency_and_import",
+      "title": "Legacy Motion Lighting, Mode Lighting, Group, Scene, and Scene Transition import",
+      "source_refs": ["HUBITAT-STAFF-LEGACY-IMPORT", "HUBITAT-PINNED-LIVE-1.2.3"],
+      "case_ids": ["GM-LIVE-13"]
+    }
+  ]
+}

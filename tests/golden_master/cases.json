@@ -1,0 +1,1222 @@
+{
+  "schema_version": 1,
+  "catalog_status": "unproven",
+  "description": "Paired Hubitat Room Lighting and Home Assistant golden-master experiments. Every live_evidence block is intentionally empty until a controlled live run is retained and reviewed.",
+  "normalization_rules": [
+    "Normalize entity and device identifiers through the run manifest; never normalize command names, parameters, event order, timer deadlines, or state values.",
+    "Use one monotonic timeline for both systems and report command and deadline deltas in milliseconds.",
+    "A case passes only when every PASS iff criterion is satisfied; a matching final light state alone is insufficient."
+  ],
+  "cases": [
+    {
+      "id": "GM-P0-01",
+      "covers": ["GM-P0-01"],
+      "title": "Basic motion activation reaches configured targets",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use one off dimmable light at level 1 and one inactive motion sensor; clear event, timer, and command logs."],
+        "hubitat": ["Create Room Lights with the light Act-enabled at level 63 and Motion active as the only Means to Activate."],
+        "home_assistant": ["Create the equivalent room with target level 63 and the same motion entity as its only activation means."]
+      },
+      "hubitat_action": ["Publish one inactive-to-active motion event."],
+      "ha_action": ["Publish the matching inactive-to-active motion event at the synchronized test instant."],
+      "observations": ["Record the ordered activation event, logical-state trace, and downstream command with parameters.", "Record final light state and level after reports settle."],
+      "comparison_criteria": ["PASS iff the normalized activation command count and order match Hubitat for the pinned driver pair.", "PASS iff every activation command carries the Hubitat-equivalent target level of 63.", "PASS iff the logical state becomes active at the same relative point in the event/command trace.", "PASS iff the member settles at on with level 63 on both systems."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: no synchronized live Hubitat and Home Assistant trace is attached."}
+    },
+    {
+      "id": "GM-P0-02",
+      "covers": ["GM-P0-02"],
+      "title": "Logical active, physical device, and indicator remain independent",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use one controlled switch and one activator/indicator; expose all three state surfaces in logs."],
+        "hubitat": ["Activate the Room Lights instance, then configure the activator indicator for last activator command."],
+        "home_assistant": ["Activate the equivalent room and select the equivalent indicator mode."]
+      },
+      "hubitat_action": ["Turn the member off directly without commanding the activator, then command the activator on and off without changing the logical flag by another means."],
+      "ha_action": ["Repeat the same direct-member and activator command sequence."],
+      "observations": ["Record logical Activated state after every stimulus.", "Record physical member state and indicator state independently after every stimulus."],
+      "comparison_criteria": ["PASS iff the logical Activated-state trace matches Hubitat after every stimulus.", "PASS iff the physical member-state trace matches Hubitat after every stimulus.", "PASS iff the activator-indicator trace matches Hubitat after every stimulus.", "PASS iff direct member changes affect only the same state surfaces that they affect on Hubitat.", "PASS iff Activator commands affect only the same state surfaces that they affect on Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: independent live state traces have not been recorded."}
+    },
+    {
+      "id": "GM-P0-03",
+      "covers": ["GM-P0-03"],
+      "title": "Act and Off participation are independent",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use four switches initially off, assigned respectively Act/Off true/true, true/false, false/true, and false/false."],
+        "hubitat": ["Configure the four checkbox combinations in one Room Lights device table."],
+        "home_assistant": ["Configure the identical participation combinations in one room."]
+      },
+      "hubitat_action": ["Activate, set all four switches on manually, then Turn Off."],
+      "ha_action": ["Run the same activation, manual-on, and Turn Off sequence."],
+      "observations": ["Capture ordered commands for every member during Activation.", "Capture ordered commands for every member during Turn Off."],
+      "comparison_criteria": ["PASS iff Activation addresses exactly the members whose Act flag is true on Hubitat.", "PASS iff Turn Off addresses exactly the members whose Off flag is true on Hubitat.", "PASS iff Hubitat sends zero Room Lighting commands to the Act=false/Off=false member, Home Assistant sends zero Room Lighting commands to that member, and the normalized zero-command traces are equal across systems."],
+      "literal_invariant_criteria": [2],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: four-way participation has not been compared live."}
+    },
+    {
+      "id": "GM-P0-04",
+      "covers": ["GM-P0-04"],
+      "title": "Activation may include an intentional off target",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use switches A and B, Activation and Turn Off blockers that can be held true, and variants where members already report their requested Activation or Turn Off state."],
+        "hubitat": ["Set both Act=true; capture A=on and B=off as Activation settings, retain conventional Turn Off, and expose both in-app test controls."],
+        "home_assistant": ["Set equivalent targets and invoke only the dedicated Test Activate and Test Turn Off actions."]
+      },
+      "hubitat_action": ["Press Activate from the baseline, then repeat while the Activation blocker is true and while both members already report their Activation targets; press Turn Off while the Turn Off blocker is true and while both members already report off."],
+      "ha_action": ["Replay every variant with the corresponding Test Activate or Test Turn Off action."],
+      "observations": ["Record blockers, reported states, downstream commands, and logical state for every test-control invocation.", "Record the settled A/B vector and whether normal state optimization was bypassed."],
+      "comparison_criteria": ["PASS iff Test Activate sends the Hubitat-equivalent on command to A.", "PASS iff Test Activate sends the Hubitat-equivalent off command to B.", "PASS iff the logical room becomes active at the same trace boundary as Hubitat.", "PASS iff Hubitat settles at A=on/B=off, Home Assistant settles at A=on/B=off, and the normalized settled vectors are equal across systems.", "PASS iff Hubitat Test Activate executes while its Activation blocker is true, Home Assistant Test Activate executes while the equivalent blocker is true, and the normalized command traces are equal across systems.", "PASS iff Hubitat Test Activate commands every already-targeted Act participant, Home Assistant Test Activate commands every equivalent already-targeted participant, and the normalized recipient/parameter traces are equal across systems.", "PASS iff Hubitat Test Turn Off executes while its Turn Off blocker is true, Home Assistant Test Turn Off executes while the equivalent blocker is true, and the normalized command traces are equal across systems.", "PASS iff Hubitat Test Turn Off commands every already-off Off participant, Home Assistant Test Turn Off commands every equivalent already-off participant, and the normalized recipient/parameter traces are equal across systems."],
+      "literal_invariant_criteria": [3, 4, 5, 6, 7],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: mixed activation targets lack live evidence."}
+    },
+    {
+      "id": "GM-P0-05",
+      "covers": ["GM-P0-05"],
+      "title": "Multiple activation means are OR alternatives",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use one light and five independent activation sources: motion-active, contact-open, switch-on, switch-off, and button-push."],
+        "hubitat": ["Select all five as Means to Activate."],
+        "home_assistant": ["Configure all five equivalent activation means."]
+      },
+      "hubitat_action": ["From a Turned Off baseline, fire each source alone; reset; then fire all five within 20 ms."],
+      "ha_action": ["Replay the same isolated and near-simultaneous source sequence."],
+      "observations": ["Record accepted/rejected trigger decisions and activation count.", "Record command count and final logical/device state for each variant."],
+      "comparison_criteria": ["PASS iff motion alone produces the same Activation trace as Hubitat.", "PASS iff switch-on alone produces the same Activation trace as Hubitat.", "PASS iff button push alone produces the same Activation trace as Hubitat.", "PASS iff the near-simultaneous variant accepts and rejects the same source events as Hubitat.", "PASS iff the near-simultaneous variant emits the same normalized command count as Hubitat.", "PASS iff the near-simultaneous variant reaches the same logical and member final states as Hubitat.", "PASS iff contact-open alone produces the same accepted event, command, and logical-state trace as Hubitat.", "PASS iff switch-off alone produces the same accepted event, command, and logical-state trace as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: OR and collision behavior has not been run live."}
+    },
+    {
+      "id": "GM-P0-06",
+      "covers": ["GM-P0-06"],
+      "title": "Conditions block operations but never trigger them",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use one activation trigger and one independent blocker switch initially on."],
+        "hubitat": ["Configure the switch state as an Activation-preventing condition."],
+        "home_assistant": ["Configure the semantically equivalent activation blocker."]
+      },
+      "hubitat_action": ["Fire the activation trigger while blocked, then clear the blocker and wait 10 seconds without another trigger."],
+      "ha_action": ["Replay the same blocked trigger and blocker-clear sequence."],
+      "observations": ["Record trigger evaluation and commands while blocked.", "Record all events and commands after the blocker clears."],
+      "comparison_criteria": ["PASS iff the blocked trigger is rejected on both systems.", "PASS iff the blocked trigger emits no controlled-device command on either system.", "PASS iff clearing the blocker without a new trigger emits zero controlled-device commands on Hubitat, emits zero controlled-device commands on Home Assistant, and yields equal normalized command traces across systems.", "PASS iff clearing the blocker without a new trigger leaves Hubitat logical Activated state unchanged, leaves Home Assistant logical Activated state unchanged, and yields equal normalized logical-state traces across systems."],
+      "literal_invariant_criteria": [2, 3],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: blocker-only semantics have not been compared live."}
+    },
+    {
+      "id": "GM-P0-07",
+      "covers": ["GM-P0-07"],
+      "title": "Any true blocker prevents the operation",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use blocker A and blocker B plus one activation source; enumerate false/false, true/false, false/true, and true/true."],
+        "hubitat": ["Select both blockers in one Activation condition choice."],
+        "home_assistant": ["Configure equivalent OR-blocker semantics."]
+      },
+      "hubitat_action": ["Attempt one activation in each blocker-state combination from an off baseline."],
+      "ha_action": ["Attempt matching activations in the same state combinations."],
+      "observations": ["Record the evaluated blocker vector and accept/reject result.", "Record downstream commands for each vector."],
+      "comparison_criteria": ["PASS iff the false/false blocker vector accepts Activation on both systems.", "PASS iff the true/false vector is rejected without controlled-device commands on both systems.", "PASS iff the false/true vector is rejected without controlled-device commands on both systems.", "PASS iff the true/true vector is rejected without controlled-device commands on both systems."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: multi-blocker truth table is not evidenced."}
+    },
+    {
+      "id": "GM-P0-08",
+      "covers": ["GM-P0-08"],
+      "title": "Logical optimization and partial reactivation",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use two Act lights with distinct target levels and expose the repeat/partially-activated option."],
+        "hubitat": ["Create variants with the option disabled and enabled."],
+        "home_assistant": ["Create matching disabled and enabled variants."]
+      },
+      "hubitat_action": ["Activate; trigger again with both targets set; turn one member off directly; trigger a third time."],
+      "ha_action": ["Replay the same sequence for each option variant."],
+      "observations": ["Record logical state, partial/full calculation, and accepted trigger decisions.", "Record per-member command traces for the second and third triggers."],
+      "comparison_criteria": ["PASS iff the second fully-set trigger is accepted or suppressed exactly as on Hubitat for each option variant.", "PASS iff the partial-member vector is classified as partial at the same boundary as Hubitat.", "PASS iff the third trigger is accepted or suppressed exactly as on Hubitat for each option variant.", "PASS iff normalized per-device command recipients and parameters match Hubitat for the second and third triggers.", "PASS iff each option variant reaches the same final logical/member state as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: partial optimization traces are absent."}
+    },
+    {
+      "id": "GM-P0-09",
+      "covers": ["GM-P0-09"],
+      "title": "Elapsed Turn Off first-versus-most-recent timing",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use elapsed Turn Off=30 seconds and variants measuring first versus most recent qualifying activation."],
+        "hubitat": ["Enable diagnostic logging for elapsed baseline and scheduled deadline."],
+        "home_assistant": ["Expose the elapsed baseline and timer deadline in diagnostics."]
+      },
+      "hubitat_action": ["At t=0 accept activation; at t=10 send accepted, already-active, paused, latched, and condition-blocked attempts in separate runs."],
+      "ha_action": ["Replay each event class at the same offsets."],
+      "observations": ["Record whether each attempt refreshes the baseline.", "Record scheduled/cancelled deadlines and actual Turn Off time."],
+      "comparison_criteria": ["PASS iff an accepted activation refreshes or preserves the elapsed baseline exactly as on Hubitat.", "PASS iff an already-active attempt refreshes or preserves the baseline exactly as on Hubitat.", "PASS iff a paused attempt refreshes or preserves the baseline exactly as on Hubitat.", "PASS iff a latch-blocked attempt refreshes or preserves the baseline exactly as on Hubitat.", "PASS iff a condition-blocked attempt refreshes or preserves the baseline exactly as on Hubitat.", "PASS iff the selected first-versus-most-recent baseline produces the same scheduled deadline as Hubitat.", "PASS iff actual Turn Off occurs within 100 ms of the normalized Hubitat deadline."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: elapsed timing variants have not been synchronized."}
+    },
+    {
+      "id": "GM-P0-10",
+      "covers": ["GM-P0-10"],
+      "title": "Per-device Force ignores reported on/off optimization",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use two command-capturing switches that both report on; enable Force only for B."],
+        "hubitat": ["Enable Allow devices on/off irrespective of reported state and check Force for B."],
+        "home_assistant": ["Enable equivalent force behavior only for B."]
+      },
+      "hubitat_action": ["Activate, then set both reports to off and Turn Off."],
+      "ha_action": ["Replay the same reported states and operations."],
+      "observations": ["Capture actual command traffic independently of reported state.", "Record per-device skip/force decisions."],
+      "comparison_criteria": ["PASS iff forced member B receives its configured target command during Activation for every reported-state variant on Hubitat, receives that command for every equivalent variant on Home Assistant, and has equal normalized command traces across systems.", "PASS iff forced member B receives its configured target command during Turn Off for every reported-state variant on Hubitat, receives that command for every equivalent variant on Home Assistant, and has equal normalized command traces across systems.", "PASS iff unforced member A is skipped or commanded during Activation exactly as on Hubitat.", "PASS iff unforced member A is skipped or commanded during Turn Off exactly as on Hubitat."],
+      "literal_invariant_criteria": [0, 1],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: force requires device-command capture."}
+    },
+    {
+      "id": "GM-P0-11",
+      "covers": ["GM-P0-11"],
+      "title": "Single motion inactive stay timer",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use one active motion sensor, one on light, and motion-stays-inactive Turn Off with durations 0 and 5 seconds in separate variants."],
+        "hubitat": ["Enable scheduled-job and event logging."],
+        "home_assistant": ["Enable timer and event diagnostics."]
+      },
+      "hubitat_action": ["Send inactive; in one run remain inactive, in another reactivate at 4 seconds."],
+      "ha_action": ["Replay both sequences at matching offsets."],
+      "observations": ["Record timer creation, deadline, and cancellation.", "Record Turn Off command and logical state at the boundary."],
+      "comparison_criteria": ["PASS iff the zero-duration variant starts or completes Turn Off at the same event boundary as Hubitat.", "PASS iff the 5-second variant schedules the same normalized deadline as Hubitat.", "PASS iff reactivation at four seconds cancels or preserves the stay exactly as on Hubitat.", "PASS iff normalized Turn Off command count matches Hubitat in each variant.", "PASS iff actual deadline operations occur within 100 ms of the normalized Hubitat times.", "PASS iff each variant reaches the same final logical/member state as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: motion stay boundary evidence is missing."}
+    },
+    {
+      "id": "GM-P0-12",
+      "covers": ["GM-P0-12"],
+      "title": "All-motion aggregation starts stay only when all inactive",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use motion A and B active with a 5-second all-motion-inactive stay."],
+        "hubitat": ["Select both sensors for Motion stays inactive."],
+        "home_assistant": ["Configure identical all-motion aggregation."]
+      },
+      "hubitat_action": ["Make A inactive at t=0, B inactive at t=3, A active at t=6, then inactive at t=8; repeat with reversed sensor order."],
+      "ha_action": ["Replay both permutations."],
+      "observations": ["Record aggregate readiness and each timer start/cancel.", "Record exact Turn Off time and command count."],
+      "comparison_criteria": ["PASS iff Hubitat starts zero stays while either selected motion sensor remains active, Home Assistant starts zero stays in the equivalent vectors, and the normalized pending-job traces are equal across systems.", "PASS iff the stay begins at the same boundary as Hubitat when both sensors become inactive.", "PASS iff either sensor's reactivation cancels or preserves the stay exactly as on Hubitat.", "PASS iff both sensor-order permutations schedule the same normalized deadlines as Hubitat.", "PASS iff both permutations emit the same normalized Turn Off commands as Hubitat."],
+      "literal_invariant_criteria": [0],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: multi-motion permutations have not run live."}
+    },
+    {
+      "id": "GM-P0-13",
+      "covers": ["GM-P0-13"],
+      "title": "Any-motion-inactive reacts to first inactive sensor",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use two active motion sensors and one active room."],
+        "hubitat": ["Select the any-motion-inactive Turn Off means."],
+        "home_assistant": ["Configure the equivalent any-motion Turn Off."]
+      },
+      "hubitat_action": ["Make A inactive while B remains active."],
+      "ha_action": ["Publish the same A-inactive event while B remains active."],
+      "observations": ["Record source sensor and operation decision.", "Record command and logical-state timestamps."],
+      "comparison_criteria": ["PASS iff A's first inactive event is accepted as the Turn Off source on both systems.", "PASS iff Hubitat begins Turn Off while B remains active, Home Assistant begins Turn Off while B remains active, and the normalized start boundaries are equal across systems.", "PASS iff the normalized decision, command, and logical-state trace matches Hubitat."],
+      "literal_invariant_criteria": [1],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: any-motion behavior has no paired trace."}
+    },
+    {
+      "id": "GM-P0-14",
+      "covers": ["GM-P0-14"],
+      "title": "Stays Pending blocks unrelated Turn Off means",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use a 10-second motion stay plus elapsed and switch-off Turn Off means."],
+        "hubitat": ["Enable the Stays Pending blocker option."],
+        "home_assistant": ["Enable equivalent pending-stay blocking."]
+      },
+      "hubitat_action": ["In one run, start the stay, fire elapsed and switch-off at t=5, and let the stay complete. In a separate active-room run, start the stay, cancel it by making motion active, then fire a fresh unrelated Turn Off source."],
+      "ha_action": ["Replay the completion run and the cancellation-while-still-active run at matching offsets."],
+      "observations": ["Record pending flag and source-kind decisions.", "Record which Turn Off attempt, if any, emits commands."],
+      "comparison_criteria": ["PASS iff elapsed Turn Off is blocked while the stay is pending exactly as on Hubitat.", "PASS iff switch-off Turn Off is blocked while the stay is pending exactly as on Hubitat.", "PASS iff the stay's own completion is eligible to Turn Off on Hubitat, is eligible on Home Assistant, and produces equal normalized eligibility traces across systems.", "PASS iff canceling the stay clears the pending blocker at the same boundary as Hubitat.", "PASS iff a fresh unrelated Turn Off source after cancellation follows the same operation trace as Hubitat."],
+      "literal_invariant_criteria": [2],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: Stays Pending needs a live source matrix."}
+    },
+    {
+      "id": "GM-P0-15",
+      "covers": ["GM-P0-15"],
+      "title": "Active motion blocks unrelated Turn Off means",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Hold one motion sensor active in an active room; configure elapsed, switch, time, and contact Turn Off sources."],
+        "hubitat": ["Select the active-motion Turn Off blocker."],
+        "home_assistant": ["Configure the equivalent current-motion blocker."]
+      },
+      "hubitat_action": ["Fire each Turn Off source while motion remains active, then make motion inactive and fire a fresh source."],
+      "ha_action": ["Replay the source matrix and final fresh source."],
+      "observations": ["Record blocker evaluation for each source.", "Record commands before and after motion becomes inactive."],
+      "comparison_criteria": ["PASS iff elapsed Turn Off is suppressed while selected motion is active exactly as on Hubitat.", "PASS iff switch Turn Off is suppressed while selected motion is active exactly as on Hubitat.", "PASS iff scheduled-time Turn Off is suppressed while selected motion is active exactly as on Hubitat.", "PASS iff contact Turn Off is suppressed while selected motion is active exactly as on Hubitat.", "PASS iff a fresh source after motion becomes inactive follows the same Turn Off trace as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: active-motion blocker parity is unknown."}
+    },
+    {
+      "id": "GM-P0-16",
+      "covers": ["GM-P0-16"],
+      "title": "Vacancy mode turns off manually operated lights",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use one light initially off and one motion sensor; logical room begins Turned Off."],
+        "hubitat": ["Select Don't activate, motion-stays-inactive, and Turn Off even if already partially off."],
+        "home_assistant": ["Configure do-not-activate, matching motion stay, and partial Turn Off."]
+      },
+      "hubitat_action": ["Turn the light on manually, cycle motion active then inactive through the stay duration."],
+      "ha_action": ["Replay manual-on and motion cycle."],
+      "observations": ["Record that motion active emits no activation command.", "Record logical state and Turn Off command after vacancy."],
+      "comparison_criteria": ["PASS iff motion active emits no Activation command under Don't Activate on either system.", "PASS iff the manually operated light remains logically outside any prior Activation snapshot on both systems.", "PASS iff vacancy schedules the same normalized Turn Off deadline as Hubitat.", "PASS iff with Turn Off even if already partially off selected, Hubitat commands the manually-on Off participant at the vacancy deadline, Home Assistant commands its equivalent participant, and the normalized recipient/parameter traces are equal across systems.", "PASS iff the room reaches the same logical/member final state as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: vacancy behavior has not been paired live."}
+    },
+    {
+      "id": "GM-P0-17",
+      "covers": ["GM-P0-17"],
+      "title": "Activation and Turn Off latches are independent",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use separate disable and re-enable switches for Activation and Turn Off plus one trigger for each operation."],
+        "hubitat": ["Configure both mandatory disable/re-enable pairs."],
+        "home_assistant": ["Configure equivalent independent latches."]
+      },
+      "hubitat_action": ["Exercise neither, activation-only, off-only, and both latched; reinitialize the disposable child app while both are latched; re-enable each separately."],
+      "ha_action": ["Replay all four combinations, reload the config entry at the same point, and separately release each latch."],
+      "observations": ["Record both latch flags across events and restart.", "Record accept/reject and commands for both operations."],
+      "comparison_criteria": ["PASS iff the Activation latch blocks Activation without blocking Turn Off on Hubitat, does so on Home Assistant, and yields equal normalized operation-decision traces across systems.", "PASS iff the Turn Off latch blocks Turn Off without blocking Activation on Hubitat, does so on Home Assistant, and yields equal normalized operation-decision traces across systems.", "PASS iff the both-latched vector blocks both operations on Hubitat, blocks both on Home Assistant, and yields equal normalized operation-decision traces across systems.", "PASS iff app/config-entry reload preserves or resets each latch exactly as on Hubitat.", "PASS iff outside the explicitly measured reload behavior only the configured Activation re-enable event releases the Activation latch on Hubitat, only its counterpart releases it on Home Assistant, and the normalized latch traces are equal across systems.", "PASS iff outside the explicitly measured reload behavior only the configured Turn Off re-enable event releases the Turn Off latch on Hubitat, only its counterpart releases it on Home Assistant, and the normalized latch traces are equal across systems.", "PASS iff every disable/re-enable event family and operator exposed for Activation produces the same latch-set, latch-release, and operation-decision trace as Hubitat.", "PASS iff every disable/re-enable event family and operator exposed for Turn Off produces the same latch-set, latch-release, and operation-decision trace as Hubitat."],
+      "literal_invariant_criteria": [0, 1, 2, 4, 5],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: independent latch lifecycle lacks evidence."}
+    },
+    {
+      "id": "GM-P0-18",
+      "covers": ["GM-P0-18"],
+      "title": "Blocked Turn Off is not replayed when condition clears",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use an active room, one Turn Off trigger, and a blocking switch initially on."],
+        "hubitat": ["Configure the switch as a Turn Off condition blocker."],
+        "home_assistant": ["Configure the same blocker."]
+      },
+      "hubitat_action": ["Fire Turn Off while blocked, clear blocker, wait 10 seconds, then fire a fresh Turn Off event."],
+      "ha_action": ["Replay the blocked event, clear, wait, and fresh event."],
+      "observations": ["Record blocked attempt and absence/presence of queued jobs.", "Record commands on blocker clear and fresh event."],
+      "comparison_criteria": ["PASS iff the blocked Turn Off attempt emits zero controlled-device commands on Hubitat, emits zero on Home Assistant, and yields equal normalized command traces across systems.", "PASS iff clearing the blocker creates no queued replay job on either system.", "PASS iff clearing the blocker alone emits zero Turn Off commands on Hubitat, emits zero on Home Assistant, and yields equal normalized command traces across systems during the observation window.", "PASS iff the fresh Turn Off event produces the same normalized operation trace as Hubitat."],
+      "literal_invariant_criteria": [0, 2],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: non-replay semantics are not live-tested."}
+    },
+    {
+      "id": "GM-P0-19",
+      "covers": ["GM-P0-19"],
+      "title": "Delayed activation does not require source to stay active",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use motion activation delayed 5 seconds and one off light."],
+        "hubitat": ["Configure Delay Activation=5 seconds."],
+        "home_assistant": ["Configure equivalent 5-second activation delay."]
+      },
+      "hubitat_action": ["Send motion active at t=0 and inactive at t=1 without another event."],
+      "ha_action": ["Replay active then inactive at the same offsets."],
+      "observations": ["Record scheduled activation deadline and any cancellation decision.", "Record command and logical state at t=5."],
+      "comparison_criteria": ["PASS iff the active motion event creates an accepted delayed-Activation job on both systems.", "PASS iff motion becoming inactive before the deadline cancels or retains that job exactly as on Hubitat.", "PASS iff the retained job has the same normalized deadline as Hubitat.", "PASS iff Activation commands and logical-state change occur at the same normalized deadline as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: delayed activation needs synchronized timing."}
+    },
+    {
+      "id": "GM-P0-20",
+      "covers": ["GM-P0-20"],
+      "title": "Fresh activation cancels only the correct pending Turn Off jobs",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Prepare separate runs with pending off-delay, grace, elapsed, stay, and software-transition jobs."],
+        "hubitat": ["Enable full scheduled-job logging."],
+        "home_assistant": ["Enable diagnostics for every pending job name and deadline."]
+      },
+      "hubitat_action": ["During each pending job, send an accepted activation and then rejected variants: already-active, paused, disabled, and condition-blocked."],
+      "ha_action": ["Replay each accepted and rejected event while the same job type is pending."],
+      "observations": ["Record all job creation, cancellation, replacement, and completion.", "Record commands and final logical/device state."],
+      "comparison_criteria": ["PASS iff accepted Activation cancels, preserves, or replaces a pending off-delay exactly as on Hubitat.", "PASS iff accepted Activation cancels, preserves, or replaces pending grace exactly as on Hubitat.", "PASS iff accepted Activation cancels, preserves, or replaces pending elapsed Turn Off exactly as on Hubitat.", "PASS iff accepted Activation cancels, preserves, or replaces a pending stay exactly as on Hubitat.", "PASS iff accepted Activation cancels, preserves, or replaces a pending software transition exactly as on Hubitat.", "PASS iff each already-active, paused, disabled, and condition-blocked attempt changes the pending-job set exactly as on Hubitat.", "PASS iff no tested activation attempt changes an unrelated pending job that Hubitat preserves."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: pending-job cancellation matrix has not run."}
+    },
+    {
+      "id": "GM-P0-21",
+      "covers": ["GM-P0-21"],
+      "title": "All-off indicator switches reconcile logical state",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use two selected all-lights-off switches in an active room."],
+        "hubitat": ["Configure both under Switches that determine all Lights are off."],
+        "home_assistant": ["Configure the same reconciliation members."]
+      },
+      "hubitat_action": ["Turn A off, then B off directly; repeat using integration-originated commands and reverse order."],
+      "ha_action": ["Replay both command origins and orderings."],
+      "observations": ["Record member states and logical Activated state after each report.", "Record activator indicator changes and recursion suppression."],
+      "comparison_criteria": ["PASS iff direct A-then-B reports clear logical Activated state at the same all-off boundary as Hubitat.", "PASS iff direct B-then-A reports clear logical Activated state at the same all-off boundary as Hubitat.", "PASS iff integration-originated report orders reconcile logical state at the same boundary as Hubitat.", "PASS iff activator-indicator changes caused by reconciliation match Hubitat.", "PASS iff reconciliation emits zero additional controlled-device commands on Hubitat, emits zero on Home Assistant, and yields equal normalized command traces across systems."],
+      "literal_invariant_criteria": [4],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: reconciliation thresholds are unmeasured."}
+    },
+    {
+      "id": "GM-P0-22",
+      "covers": ["GM-P0-22"],
+      "title": "Manual-off lockout and reset policies",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use one active controlled light, automatic motion activation, and every reset policy actually exposed by the tested Room Lighting version."],
+        "hubitat": ["Enable manual-off lockout and configure each reset policy in separate runs."],
+        "home_assistant": ["Configure matching lockout and reset policy where available."]
+      },
+      "hubitat_action": ["Turn off physically, by dashboard, voice, unrelated automation, and activator; attempt motion activation; then test manual-on and the exposed mode/profile reset."],
+      "ha_action": ["Replay each origin and the matching manual-on and mode/profile reset sequence."],
+      "observations": ["Record event origin metadata and lockout flag transitions.", "Record activation accept/reject and commands after each reset candidate."],
+      "comparison_criteria": ["PASS iff physical, dashboard, voice, unrelated-automation, and Activator off origins latch or do not latch manual-off lockout exactly as on Hubitat.", "PASS iff Hubitat rejects motion reactivation for every origin that latched lockout, Home Assistant rejects it for the equivalent origins, and the normalized rejection traces are equal across systems.", "PASS iff a real manual-on event clears or preserves lockout exactly as on Hubitat.", "PASS iff each exposed mode/profile reset clears or preserves lockout exactly as on Hubitat.", "PASS iff automatic reactivation remains blocked until the same Hubitat-equivalent reset boundary."],
+      "literal_invariant_criteria": [1],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: manual-origin and reset policy matrix is absent."}
+    },
+    {
+      "id": "GM-P0-23",
+      "covers": ["GM-P0-23"],
+      "title": "Manual level override blocks documented Turn Off sources",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use one active dimmer, motion/contact stays, any-motion, elapsed, and explicit switch Turn Off means; generate both physical and automation-originated level reports."],
+        "hubitat": ["Enable the level-change override, sweep its physical-only filter, and configure the required all-off reconciliation switch."],
+        "home_assistant": ["Enable the equivalent manual-level override, provenance filter, and all-off reset source."]
+      },
+      "hubitat_action": ["With physical-only filtering off and then on, send physical and automation level changes, fire each Turn Off source, and turn the configured all-off switch off to reset."],
+      "ha_action": ["Replay both level-event origins, the Turn Off source matrix, and the all-off reset under each provenance-filter setting."],
+      "observations": ["Record which level events latch override and which sources are blocked.", "Record reset boundary, commands, and logical state."],
+      "comparison_criteria": ["PASS iff with physical-only filtering disabled, physical and automation-originated manual-level reports latch override on Hubitat and Home Assistant and the normalized latch traces are equal across systems.", "PASS iff with physical-only filtering enabled, Hubitat latches override only for a physical level report, Home Assistant latches only for its equivalent physical-origin report, and the normalized origin-decision traces are equal across systems.", "PASS iff motion/contact stay, any-motion, elapsed, and explicit-switch sources are blocked or allowed in the same source set as Hubitat.", "PASS iff the configured all-off event clears the manual-level override on Hubitat, clears it on Home Assistant, and the normalized reset boundary is equal across systems.", "PASS iff a fresh Turn Off source after reset produces the same normalized operation trace as Hubitat."],
+      "literal_invariant_criteria": [0, 1, 3],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: override source scope is undocumented and untested."}
+    },
+    {
+      "id": "GM-P0-24",
+      "covers": ["GM-P0-24"],
+      "title": "Profile adjustment never activates an inactive room",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Create Day target 80 and Night target 20 for one light; enable adjust on profile/mode changes and add an activation blocker."],
+        "hubitat": ["Configure per-mode tables and Adjust lights on mode changes."],
+        "home_assistant": ["Configure matching profiles and adjustment option."]
+      },
+      "hubitat_action": ["Change Day to Night once while Turned Off and once while Activated under the blocker."],
+      "ha_action": ["Replay both profile changes."],
+      "observations": ["Record logical state and command trace for inactive change.", "Record active adjustment target and blocker evaluation."],
+      "comparison_criteria": ["PASS iff an inactive-room profile change emits zero controlled-device commands on Hubitat, emits zero on Home Assistant, and yields equal normalized command traces across systems.", "PASS iff an inactive-room profile change leaves logical Activated state false on Hubitat, leaves it false on Home Assistant, and yields equal normalized logical-state traces across systems.", "PASS iff an active-room profile change selects target level 20 on both systems.", "PASS iff blockers accept or reject the active-room adjustment exactly as on Hubitat.", "PASS iff the accepted active-room adjustment has the same command and logical-state trace as Hubitat."],
+      "literal_invariant_criteria": [0, 1],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: adjustment-versus-activation needs live proof."}
+    },
+    {
+      "id": "GM-P0-25",
+      "covers": ["GM-P0-25"],
+      "title": "App Pause blocks both Activation and Turn Off",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use one automatic means, the Activator device, the in-app Test Activate/Test Turn Off controls, and one ordinary Turn Off means."],
+        "hubitat": ["Pause the disposable child app in off and active baselines where the UI permits; record whether its in-app test controls remain callable."],
+        "home_assistant": ["Pause the Room Lighting entry in matching baselines and pair Hubitat's in-app tests only with Home Assistant's Test actions."]
+      },
+      "hubitat_action": ["While paused, attempt the automatic means, Activator commands, each callable in-app test, and ordinary Turn Off; unpause and send fresh automatic Activation and Turn Off events."],
+      "ha_action": ["Replay the same named paths, pairing in-app tests with Test actions, then resume and send fresh automatic events."],
+      "observations": ["Record pause flag, operation decisions, timers, and commands.", "Record logical state before/after every blocked operation and unpause."],
+      "comparison_criteria": ["PASS iff Pause suppresses automatic Activation exactly as on Hubitat.", "PASS iff Pause suppresses ordinary automatic Turn Off exactly as on Hubitat.", "PASS iff paused Activator on/off commands are accepted or rejected exactly as on Hubitat.", "PASS iff each callable in-app Test action under Pause is accepted or rejected exactly as its paired Hubitat control.", "PASS iff Pause cancels, freezes, consumes, or preserves each pending deadline exactly as on Hubitat.", "PASS iff Resume emits zero controlled-device commands on Hubitat, emits zero on Home Assistant, and yields equal normalized command traces across systems.", "PASS iff fresh automatic Activation and Turn Off events after Resume execute with the same traces as Hubitat."],
+      "literal_invariant_criteria": [5],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: pause behavior lacks paired evidence."}
+    },
+    {
+      "id": "GM-P0-26",
+      "covers": ["GM-P0-26"],
+      "title": "Controller commands do not recursively retrigger the room",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Use integrations with immediate, 5-second delayed, 20-second delayed, bridged, and context-dropping reports."],
+        "hubitat": ["Enable full app and device event logging."],
+        "home_assistant": ["Enable context IDs, parent context, and controller suppression diagnostics."]
+      },
+      "hubitat_action": ["Activate once through each reporting path and wait until all reports settle."],
+      "ha_action": ["Activate once through each equivalent reporting path."],
+      "observations": ["Record causal context and every event accepted as a new means.", "Record activation and device-command counts."],
+      "comparison_criteria": ["PASS iff immediate command reports do not recursively reactivate on either system.", "PASS iff 5-second delayed command reports do not recursively reactivate on either system.", "PASS iff 20-second delayed command reports do not recursively reactivate on either system.", "PASS iff bridged command reports do not recursively reactivate on either system.", "PASS iff context-dropping command reports do not recursively reactivate on either system.", "PASS iff normalized accepted-event and downstream-command counts match Hubitat for every report path."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: real integration context propagation is required."}
+    },
+    {
+      "id": "GM-P0-27",
+      "covers": ["GM-P0-27"],
+      "title": "Multiple rooms remain isolated while sharing a device",
+      "priority": "P0",
+      "setup": {
+        "shared": ["Create Room A and Room B with distinct sensors, profiles, latches, and timers; intentionally share one light and give each room a unique second light."],
+        "hubitat": ["Create two child Room Lights instances."],
+        "home_assistant": ["Create two independent room entries."]
+      },
+      "hubitat_action": ["Activate both concurrently, latch only A, start different stays, change only B profile, and reinitialize both disposable child apps."],
+      "ha_action": ["Replay the same concurrent interleaving and reload both config entries at the matching point."],
+      "observations": ["Record per-instance flags, jobs, profile, snapshots, and commands.", "Record shared-device command arbitration and unique-device states."],
+      "comparison_criteria": ["PASS iff Room A changes zero private latch flags in Room B on Hubitat, changes zero equivalent flags in Home Assistant, and yields equal normalized cross-room flag traces across systems.", "PASS iff each Hubitat room retains its own stay job and deadline without cross-child mutation, each Home Assistant room does likewise, and the normalized job/deadline traces are equal across systems.", "PASS iff Room B changes zero profile or target values in Room A on Hubitat, changes zero equivalent values in Home Assistant, and yields equal normalized cross-room configuration traces across systems.", "PASS iff app/config-entry reload restores or resets each room's private state exactly as on Hubitat.", "PASS iff the shared member receives the same normalized command order as on Hubitat for the recorded interleaving.", "PASS iff the shared and unique members reach the same final states as on Hubitat."],
+      "literal_invariant_criteria": [0, 1, 2],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: concurrent instance isolation has not run live."}
+    },
+    {
+      "id": "GM-P1-28",
+      "covers": ["GM-P1-28"],
+      "title": "All selected contacts stay closed before Turn Off",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use contacts A and B initially open, one active room, and a 5-second contact-closed stay."],
+        "hubitat": ["Select both contacts for Contact stays closed."],
+        "home_assistant": ["Configure identical all-contact aggregation."]
+      },
+      "hubitat_action": ["Close A at t=0, B at t=3, reopen A at t=6, close A at t=8; repeat reversed."],
+      "ha_action": ["Replay both ordering permutations."],
+      "observations": ["Record group-ready state and timer lifecycle.", "Record Turn Off deadline and commands."],
+      "comparison_criteria": ["PASS iff Hubitat starts zero stays while any selected contact remains open, Home Assistant starts zero stays in the equivalent vectors, and the normalized pending-job traces are equal across systems.", "PASS iff the stay begins at the same all-closed boundary as Hubitat.", "PASS iff reopening either contact cancels or preserves the stay exactly as on Hubitat.", "PASS iff both contact-order permutations schedule the same normalized deadlines as Hubitat.", "PASS iff actual Turn Off occurs within 100 ms of the normalized Hubitat time in each completing variant.", "PASS iff an immediate any-contact-close event is accepted at the same event boundary and from the same open-to-closed transition as Hubitat.", "PASS iff the accepted immediate contact-close event emits the same normalized Turn Off commands and logical-state trace as Hubitat."],
+      "literal_invariant_criteria": [0],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: contact-stay permutations need live runs."}
+    },
+    {
+      "id": "GM-P1-29",
+      "covers": ["GM-P1-29"],
+      "title": "Wait-for-both honors independently elapsed stays",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use motion stay=4 seconds, contact stay=10 seconds, and wait-for-both."],
+        "hubitat": ["Enable both stays and the wait-until-both option."],
+        "home_assistant": ["Configure matching stays and conjunction."]
+      },
+      "hubitat_action": ["Stagger readiness by -12, -6, 0, +6, and +12 seconds relative to the other source; include a reopen/reactivation cancellation."],
+      "ha_action": ["Replay every stagger and cancellation."],
+      "observations": ["Record each source's independent ready time and deadline.", "Record combined eligibility and actual Turn Off time."],
+      "comparison_criteria": ["PASS iff motion and contact stays expose the same independent readiness times as Hubitat.", "PASS iff combined eligibility becomes true at the same max/completion boundary as Hubitat for every stagger.", "PASS iff a motion reactivation cancels or preserves combined eligibility exactly as on Hubitat.", "PASS iff a contact reopen cancels or preserves combined eligibility exactly as on Hubitat.", "PASS iff the combined Turn Off command and logical-state trace match Hubitat for every completing variant."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: exact independently elapsed timer policy is unknown."}
+    },
+    {
+      "id": "GM-P1-30",
+      "covers": ["GM-P1-30"],
+      "title": "Illuminance matching reports and hysteresis",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use activation threshold below 50 lux and Turn Off threshold above 80 lux; begin at 60."],
+        "hubitat": ["Select illuminance means and enable logs for every device report."],
+        "home_assistant": ["Configure the same thresholds using a force-update-capable sensor path."]
+      },
+      "hubitat_action": ["Report 49, 49, 49, 60, 81, 81 without suppressing equal reports."],
+      "ha_action": ["Publish the identical value/report sequence."],
+      "observations": ["Record every received report and operation decision.", "Record logical state and command count at both thresholds."],
+      "comparison_criteria": ["PASS iff every repeated 49-lux report received by Hubitat has a counterpart received by Home Assistant.", "PASS iff repeated matching low-lux reports are accepted or suppressed exactly as on Hubitat.", "PASS iff the 50-lux Activation boundary produces the same decision and command trace as Hubitat.", "PASS iff values within the 50-to-80 hysteresis band produce the same no-operation/state trace as Hubitat.", "PASS iff the 80-lux Turn Off boundary and repeated 81-lux reports produce the same decision and command trace as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: representative live sensor force-update evidence is missing."}
+    },
+    {
+      "id": "GM-P1-31",
+      "covers": ["GM-P1-31"],
+      "title": "Presence arrival, everyone absent, and blockers",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use presence devices A and B; enumerate present and not-present vectors, then create a platform-native no-report/offline condition without assuming a shared unknown state string."],
+        "hubitat": ["Configure any-arrival Activation, everyone-absent Turn Off, and presence blockers."],
+        "home_assistant": ["Configure equivalent arrival, all-absent, and blocker semantics."]
+      },
+      "hubitat_action": ["Permute arrivals/departures, then stop or stale one device's reports using the pinned driver mechanism; attempt both operations under each blocker vector."],
+      "ha_action": ["Replay the present/not-present permutations, then expose the counterpart entity as unknown/unavailable or stale according to its integration and repeat the attempts."],
+      "observations": ["Record aggregate presence calculation and blocker result.", "Record operation decisions, commands, and logical state."],
+      "comparison_criteria": ["PASS iff each not-present-to-present transition is accepted or suppressed as an arrival exactly as on Hubitat.", "PASS iff Turn Off becomes eligible at the same all-not-present boundary as Hubitat.", "PASS iff presence blockers aggregate each present/not-present vector exactly as on Hubitat.", "PASS iff a Hubitat stale/no-report device and its HA unknown/unavailable-or-stale counterpart each fail safe without fabricating equivalent state strings.", "PASS iff outage recovery causes the same resynchronization decisions and operation trace as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: presence permutations are not evidenced."}
+    },
+    {
+      "id": "GM-P1-32",
+      "covers": ["GM-P1-32"],
+      "title": "Switch origin filtering and activating-switch-only",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use controlled switches A and B as switch-on and switch-off Activation means and as switch-on and switch-off Turn Off means; enable activate-only-the-originating-switch for Activation runs."],
+        "hubitat": ["Enable detailed device event and source logging."],
+        "home_assistant": ["Enable context diagnostics and equivalent originating-switch option."]
+      },
+      "hubitat_action": ["Turn A on and off through physical, dashboard, automation, controller-command, and delayed-bridge origins in separate Activation and Turn Off runs."],
+      "ha_action": ["Replay each origin through equivalent integrations."],
+      "observations": ["Record origin metadata, self-event suppression, and chosen member set.", "Record commands to A and B and logical state."],
+      "comparison_criteria": ["PASS iff physical, dashboard, automation, controller, and delayed-bridge origins are accepted or rejected in the same classification as Hubitat.", "PASS iff integration-originated switch reports are suppressed as self-events exactly as on Hubitat.", "PASS iff Hubitat commands only the switch identified as the accepted source when activating-switch-only is enabled, Home Assistant commands only its equivalent source, and normalized recipient traces are equal across systems.", "PASS iff Hubitat sends zero Activation commands to the non-originating switch in that mode, Home Assistant sends zero equivalent commands, and normalized non-originating command traces are equal across systems.", "PASS iff each origin run reaches the same logical/member final state as Hubitat.", "PASS iff switch-off Activation accepts or rejects every origin at the same classification boundary and emits the same normalized operation trace as Hubitat.", "PASS iff switch-on Turn Off accepts or rejects every origin at the same classification boundary and emits the same normalized operation trace as Hubitat.", "PASS iff switch-off Turn Off accepts or rejects every origin at the same classification boundary and emits the same normalized operation trace as Hubitat."],
+      "literal_invariant_criteria": [2, 3],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: origin propagation depends on live integrations."}
+    },
+    {
+      "id": "GM-P1-33",
+      "covers": ["GM-P1-33"],
+      "title": "Time, sun, weekday, mode, midnight, and day-group scheduling",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Pin timezone and coordinates; define weekday/weekend groups, a 23:00-02:00 period, sunrise-15, sunset+20, and two modes. Use only disposable instances with validated private clock-control hooks; otherwise this row must remain unproven."],
+        "hubitat": ["Configure all schedules/time periods in one isolated Room Lights instance and verify the hook can set and read back its effective clock."],
+        "home_assistant": ["Configure semantically equivalent schedules/profiles and verify the hook can set and read back its effective clock."]
+      },
+      "hubitat_action": ["With capture re-established after each clock change, advance through weekday change, midnight wrap, spring and fall DST, both sun offsets, and each mode boundary."],
+      "ha_action": ["Advance the validated disposable clock through the same boundary sequence and re-establish capture after every clock-changing operation."],
+      "observations": ["Record scheduled deadlines, selected day group/period/profile, and events.", "Record commands and logical state at each boundary."],
+      "comparison_criteria": ["PASS iff fixed-time deadlines match Hubitat for each day group.", "PASS iff the 23:00-to-02:00 midnight wrap selects the same period/profile as Hubitat.", "PASS iff sunrise-minus-15 and sunset-plus-20 deadlines match Hubitat for the pinned coordinates and dates.", "PASS iff weekday/weekend transitions select the same day group and profile as Hubitat.", "PASS iff mode boundaries select the same profile and adjustment decision as Hubitat.", "PASS iff spring-forward produces the same scheduled/omitted event and no extra duplicate relative to Hubitat.", "PASS iff fall-back produces the same one-or-more event sequence as Hubitat without an unmatched duplicate or omission.", "PASS iff every accepted scheduled/profile event emits the same normalized command trace as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: controlled-clock schedule matrix has not run."}
+    },
+    {
+      "id": "GM-P1-34",
+      "covers": ["GM-P1-34"],
+      "title": "Per-profile stay duration changes in flight",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Define Short profile stay=4 seconds and Long profile stay=12 seconds."],
+        "hubitat": ["Enable Use Stay Minutes Per Mode and matching mode values."],
+        "home_assistant": ["Configure matching profile-specific stay durations."]
+      },
+      "hubitat_action": ["Start Short then change to Long at t=2; reset; start Long then change to Short at t=2."],
+      "ha_action": ["Replay both mid-stay profile changes."],
+      "observations": ["Record original/recomputed deadlines and pending job identity.", "Record actual Turn Off time and commands."],
+      "comparison_criteria": ["PASS iff Short-to-Long profile change preserves, replaces, or recomputes the in-flight stay exactly as on Hubitat.", "PASS iff the resulting Short-to-Long deadline matches Hubitat.", "PASS iff Long-to-Short profile change preserves, replaces, or recomputes the in-flight stay exactly as on Hubitat.", "PASS iff the resulting Long-to-Short deadline matches Hubitat.", "PASS iff each direction emits the same Turn Off command and final-state trace as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: profile-change timer policy is unknown."}
+    },
+    {
+      "id": "GM-P1-35",
+      "covers": ["GM-P1-35"],
+      "title": "Restore returns complete pre-activation device state",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use devices covering off/on, level, RGB, CT, cover position, and any supported tilt; set distinctive pre-states."],
+        "hubitat": ["Select restore-previous settings as the Turn Off method where exposed."],
+        "home_assistant": ["Select equivalent restore behavior."]
+      },
+      "hubitat_action": ["Activate to different targets, manually perturb one member, then Turn Off/restore."],
+      "ha_action": ["Replay activation, perturbation, and restore."],
+      "observations": ["Record the snapshot captured before Activation.", "Record all restore commands and settled attributes."],
+      "comparison_criteria": ["PASS iff the pre-Activation snapshot is captured at the same operation boundary as on Hubitat.", "PASS iff the snapshot contains exactly the attributes Hubitat retains for each pinned supported capability.", "PASS iff manual post-Activation perturbation changes or does not change the stored snapshot exactly as on Hubitat.", "PASS iff restore command recipients and parameters match Hubitat for each pinned supported capability.", "PASS iff restore skips or forces members according to the same reported-state optimization decisions as Hubitat.", "PASS iff every member settles at the same restored value as on Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: complete restore requires live capability devices."}
+    },
+    {
+      "id": "GM-P1-36",
+      "covers": ["GM-P1-36"],
+      "title": "Global and per-profile off presets capture full settings",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use mixed light, switch, shade, and blind devices with distinct global, Day, and Night off targets."],
+        "hubitat": ["Capture/edit one global off preset and separate per-mode/period presets."],
+        "home_assistant": ["Author/capture matching global and per-profile off targets."]
+      },
+      "hubitat_action": ["For each profile, activate, recapture the off preset after changing devices, then Turn Off."],
+      "ha_action": ["Replay capture/edit and Turn Off in each profile."],
+      "observations": ["Record stored/captured preset rows before and after recapture.", "Record selected preset and downstream commands."],
+      "comparison_criteria": ["PASS iff recapturing the global off preset replaces exactly the same stored rows and fields as on Hubitat.", "PASS iff recapturing a profile off preset replaces exactly the same profile-local rows and fields as on Hubitat.", "PASS iff each captured preset retains exactly the attributes Hubitat retains for the pinned light, switch, shade, and blind capabilities.", "PASS iff each active profile selects the same global-versus-profile off preset as Hubitat.", "PASS iff normalized Turn Off command recipients and parameters match Hubitat for each profile.", "PASS iff every profile run reaches the same final member state as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: off-preset authoring and capture have not been paired."}
+    },
+    {
+      "id": "GM-P1-37",
+      "covers": ["GM-P1-37"],
+      "title": "Off-preset grace, transition, hard-off, and cancellation",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use a 6-second preset transition, 5-second grace, optional final hard-off, and one member preserved from preexisting on state."],
+        "hubitat": ["Configure the alternative Turn Off sequence and logging."],
+        "home_assistant": ["Configure the equivalent sequence."]
+      },
+      "hubitat_action": ["Turn Off; reactivate and manually change a member just before transition end, grace end, and final hard-off in separate runs."],
+      "ha_action": ["Replay each boundary intervention."],
+      "observations": ["Record transition/grace/hard-off deadlines and cancellations.", "Record preserve filters, commands, and final states."],
+      "comparison_criteria": ["PASS iff preset-transition start, completion, grace completion, and final-hard-off deadlines include the same configured durations as Hubitat.", "PASS iff accepted reactivation at each boundary cancels or preserves transition/grace/hard-off work exactly as on Hubitat.", "PASS iff a manual member change at each boundary cancels or preserves transition/grace/hard-off work exactly as on Hubitat.", "PASS iff preexisting-on preservation filters the same members as Hubitat during preset and final hard off.", "PASS iff final hard off addresses exactly the Hubitat-equivalent member set.", "PASS iff every intervention variant reaches the same final logical/member state as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: compound off sequence needs boundary traces."}
+    },
+    {
+      "id": "GM-P1-38",
+      "covers": ["GM-P1-38"],
+      "title": "Native device fade time is sent in device commands",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use representative matched native-transition-capable Zigbee, Z-Wave, LAN, and bridge light drivers; configure fade=7 seconds. A driver pair is in scope only when both platforms advertise native fade support; unsupported pairs are retained as explicit failed/unsupported observations and are never silently replaced with stepped transitions."],
+        "hubitat": ["Set Device Fade Time to 7 seconds."],
+        "home_assistant": ["Set the equivalent native transition duration."]
+      },
+      "hubitat_action": ["Activate and Turn Off each driver once."],
+      "ha_action": ["Run matching operations for each integration."],
+      "observations": ["Capture actual driver/service command parameters, not only UI state.", "Record start/end times and device-reported transition behavior."],
+      "comparison_criteria": ["PASS iff every in-scope matched driver receives exactly one application-level Activation command carrying the platform's native 7-second fade parameter.", "PASS iff every in-scope matched driver receives exactly one application-level Turn Off command carrying the platform's native 7-second fade parameter.", "PASS iff the normalized start/end transition timing for each in-scope matched driver is equivalent to Hubitat within the case's retained device-report tolerance.", "PASS iff an unsupported driver pair is recorded as unsupported or failed on both sides and neither side silently substitutes app-driven stepped commands."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: real driver command captures are required."}
+    },
+    {
+      "id": "GM-P1-39",
+      "covers": ["GM-P1-39"],
+      "title": "Software transition timing, cancellation, and unload safety",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use a light starting at level 17, target 83, duration 6 seconds, and interval 1 second; inject 300 ms service latency in one variant."],
+        "hubitat": ["Enable Use transition for Activation with matching values."],
+        "home_assistant": ["Enable stepped transition with matching duration/interval."]
+      },
+      "hubitat_action": ["Run to completion; repeat with reactivation, Turn Off, manual level change, profile change, and app unload at each interval."],
+      "ha_action": ["Replay completion and every cancellation/unload variant, including service latency."],
+      "observations": ["Record every intermediate value, issue time, completion time, and task cancellation.", "Record post-cancel commands and final state."],
+      "comparison_criteria": ["PASS iff the completion run emits the same normalized intermediate values as Hubitat.", "PASS iff the completion run issues steps at the same normalized cadence as Hubitat.", "PASS iff total transition duration matches Hubitat within the retained timing tolerance.", "PASS iff reactivation, Turn Off, manual-level change, profile change, and app/config-entry unload each stop or continue commands at the same boundary as Hubitat.", "PASS iff injected 300 ms service latency changes cadence/total duration in the same way as on Hubitat.", "PASS iff no variant emits an orphan command after the Hubitat-equivalent cancellation/unload boundary.", "PASS iff every variant reaches the same final member state as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: transition traces are not attached."}
+    },
+    {
+      "id": "GM-P1-40",
+      "covers": ["GM-P1-40"],
+      "title": "Capability-specific control matrix",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Provide RGB, RGBW-as-RGB, RGBW-as-CT, CT, dimmer-as-dimmer, dimmer-as-switch, switch, cover position, blind tilt, and stateless button devices."],
+        "hubitat": ["Set distinctive Activation and Turn Off values for each supported type."],
+        "home_assistant": ["Configure equivalent capability/type coercions and values."]
+      },
+      "hubitat_action": ["Activate and Turn Off once per capability, then send an activator override where supported."],
+      "ha_action": ["Run the identical capability matrix."],
+      "observations": ["Record exact command names and parameters per capability.", "Record settled attributes and unsupported/error behavior."],
+      "comparison_criteria": ["PASS iff RGB and RGBW-as-RGB members receive only the Hubitat-equivalent RGB/level/state attributes.", "PASS iff RGBW-as-CT and CT members receive only the Hubitat-equivalent color-temperature/level/state attributes.", "PASS iff RGB and color-temperature descriptors are mutually exclusive in the same operations as on Hubitat.", "PASS iff dimmer-as-dimmer, dimmer-as-switch, and switch members receive the same capability-coerced command families as on Hubitat.", "PASS iff shade position and blind tilt members receive the same command families and parameters as on Hubitat.", "PASS iff a stateless button output receives one Hubitat-equivalent command in each single Activation/Turn Off operation in this routing case.", "PASS iff unsupported capability commands fail or are omitted at the same boundary as on Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: full capability device matrix has not run."}
+    },
+    {
+      "id": "GM-P1-41",
+      "covers": ["GM-P1-41"],
+      "title": "Initial capture and explicit recapture preserve unrelated rows",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use devices A and B with distinct states and two profiles; export stored configuration before every edit; test with the optional Capture Device disabled and enabled."],
+        "hubitat": ["Add A, capture; edit; recapture A; add B; remove/re-add B; recapture one profile; create and command the optional Capture Device."],
+        "home_assistant": ["Perform equivalent capture/edit/add/remove/profile operations; create and press the equivalent optional capture helper."]
+      },
+      "hubitat_action": ["Save after each setup operation, run one Activation per saved state, and command the optional Capture Device after changing A and B."],
+      "ha_action": ["Save and activate after each equivalent operation, then press the optional capture helper after the same state changes."],
+      "observations": ["Diff every stored device/profile row after each operation.", "Record activation commands derived from the saved rows."],
+      "comparison_criteria": ["PASS iff initial capture creates the same normalized row fields as Hubitat for each pinned device.", "PASS iff editing and recapturing A changes only A's intended fields on Hubitat, changes only those equivalent fields on Home Assistant, and yields equal normalized row diffs across systems.", "PASS iff adding B leaves A's stored row unchanged on Hubitat, leaves it unchanged on Home Assistant, and yields equal normalized A-row diffs across systems.", "PASS iff removing B changes zero unrelated device/profile rows on Hubitat, changes zero equivalent rows on Home Assistant, and yields equal normalized configuration diffs across systems.", "PASS iff re-adding B captures or restores fields exactly as on Hubitat.", "PASS iff profile-specific recapture changes only the selected profile's intended rows on Hubitat, changes only the equivalent rows on Home Assistant, and yields equal normalized profile diffs across systems.", "PASS iff each saved state emits Activation commands derived from the same captured values as Hubitat.", "PASS iff disabling the optional Capture Device creates zero capture helpers on Hubitat and Home Assistant, while enabling it creates one command surface on each whose command captures the equivalent active-profile rows and yields equal normalized configuration diffs across systems."],
+      "literal_invariant_criteria": [1, 2, 3, 5, 7],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: setup-state diffs are not recorded."}
+    },
+    {
+      "id": "GM-P1-42",
+      "covers": ["GM-P1-42"],
+      "title": "Activator forwards supported commands and honors participation",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use members covering switch, level, RGB, CT, shade position/tilt, and stateless button press; include Act-only, Off-only, both, and neither participation. Test Activator creation disabled and enabled with default and custom names. This case covers child lifecycle, command-surface availability, and participation only; group-on and scene-on semantics belong to GM-LIVE-06 and GM-LIVE-07."],
+        "hubitat": ["For each pinned Room Lights Activator type, first leave child creation disabled, then enable it with default and custom names without enabling the special Activate-as-Group ON option."],
+        "home_assistant": ["Exercise the equivalent optional activator-child creation and naming choices, then expose its command surfaces without enabling group-on mode."]
+      },
+      "hubitat_action": ["For each appropriate pinned Activator type, send on, off, level 37, RGB (20,40,60), CT 3200, position 63, tilt 29, and push; use on/off only to verify participation, not scene-versus-group semantics."],
+      "ha_action": ["Send identical normalized activator commands."],
+      "observations": ["Record activator state/events and downstream command fan-out.", "Record Act/Off filtering and final member attributes."],
+      "comparison_criteria": ["PASS iff each pinned Activator type exposes the same supported command families as Hubitat, with any absent family recorded as an explicit mismatch.", "PASS iff on and off commands address the same Act/Off participation sets as Hubitat without evaluating scene-versus-group ON semantics.", "PASS iff level, RGB, color-temperature, position, tilt, and push commands address the same participation-eligible members as Hubitat.", "PASS iff every supported non-on/off command carries the same normalized parameters as Hubitat.", "PASS iff direct command parameters replace captured target attributes only for the same fields they replace on Hubitat.", "PASS iff Activator indicator events produced by each command family match Hubitat.", "PASS iff each command-family run reaches the same final member state as Hubitat.", "PASS iff disabling Activator creation yields zero Activator children on Hubitat and Home Assistant, while enabling it yields one child on each with equivalent default/custom naming and equal normalized child-device metadata across systems."],
+      "literal_invariant_criteria": [7],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: non-on/off activator commands are not evidenced."}
+    },
+    {
+      "id": "GM-P1-43",
+      "covers": ["GM-P1-43"],
+      "title": "Activator condition bypass is narrowly scoped",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Enable activator condition bypass and independently configure pause, manual-off, activation/off latches, do-not settings, and already-active optimization."],
+        "hubitat": ["Create one variant for each gate and combinations of gates."],
+        "home_assistant": ["Create equivalent gate variants."]
+      },
+      "hubitat_action": ["Command activator on/off once under every single and combined gate state."],
+      "ha_action": ["Replay the gate matrix."],
+      "observations": ["Record every gate evaluation and bypass decision.", "Record command, logical state, and indicator trace."],
+      "comparison_criteria": ["PASS iff Activator Activation bypasses only the configured Activation conditions that Hubitat bypasses.", "PASS iff Activator Turn Off bypasses only the configured Turn Off conditions that Hubitat bypasses.", "PASS iff Activation and Turn Off runtime latches remain enforced or bypassed exactly as on Hubitat.", "PASS iff Pause remains enforced or bypassed exactly as on Hubitat.", "PASS iff manual-off and manual-level safety latches remain enforced or bypassed exactly as on Hubitat.", "PASS iff Don't Activate and Don't Turn Off settings remain enforced or bypassed exactly as on Hubitat.", "PASS iff already-active/already-off optimization remains enforced or bypassed exactly as on Hubitat.", "PASS iff an ordinary automatic Turn Off event with Don't Turn Off selected emits zero controlled-device commands on Hubitat, emits zero on Home Assistant, and yields equal normalized command, logical-state, and pending-job traces across systems."],
+      "literal_invariant_criteria": [7],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: activator gate matrix has not run."}
+    },
+    {
+      "id": "GM-P1-44",
+      "covers": ["GM-P1-44"],
+      "title": "Activator indicator modes for controlled members",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use three Act/Off-controlled members; configure last-command, All On, Any On, and All Set variants at exact target values. Indicator-only membership belongs exclusively to GM-LIVE-08 and All Set tolerance sweeps to GM-P2-52."],
+        "hubitat": ["Create each indicator mode with captured scene values."],
+        "home_assistant": ["Configure identical indicator modes and comparison targets."]
+      },
+      "hubitat_action": ["Command the activator, command controlled members directly through exact target/non-target states, and run non-activator automations."],
+      "ha_action": ["Replay every exact target/non-target command without tolerance-boundary or indicator-only variants."],
+      "observations": ["Record logical state separately from activator indicator state.", "Record member vector and exact event causing each indicator transition."],
+      "comparison_criteria": ["PASS iff last-command indicator changes only at the same Activator-command boundaries as Hubitat.", "PASS iff All On indicator changes at the same controlled-member vector boundary as Hubitat.", "PASS iff Any On indicator changes at the same controlled-member vector boundary as Hubitat.", "PASS iff All Set indicator changes at the same exact-target controlled-member boundary as Hubitat; tolerance boundaries are reserved for GM-P2-52.", "PASS iff non-Activator automations affect each indicator mode only where Hubitat does.", "PASS iff indicator changes do not alter logical Activated state unless the same stimulus alters it on Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: indicator-mode truth tables are absent."}
+    },
+    {
+      "id": "GM-P1-45",
+      "covers": ["GM-P1-45"],
+      "title": "App/config-entry reload restores pending work",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Prepare distinct runs for activation delay, motion/contact stay, elapsed, off delay, grace, and software transition."],
+        "hubitat": ["Record app state and scheduled jobs immediately before reinitializing the disposable child app without rebooting the hub."],
+        "home_assistant": ["Record persisted store and diagnostics immediately before reloading the config entry without restarting Home Assistant."]
+      },
+      "hubitat_action": ["Reinitialize the app at 25%, 50%, and 90% of each pending operation, then allow recovery without new events."],
+      "ha_action": ["Reload the config entry at matching normalized progress points."],
+      "observations": ["Record pre/post remaining deadlines and resubscriptions.", "Record recovered or cancelled jobs, commands, and final state."],
+      "comparison_criteria": ["PASS iff activation-delay remaining time and eventual output match Hubitat at 25%, 50%, and 90% reload points.", "PASS iff motion/contact-stay remaining times and eventual outputs match Hubitat at each reload point.", "PASS iff elapsed and off-delay remaining times and eventual outputs match Hubitat at each reload point.", "PASS iff grace remaining time and eventual hard-off output match Hubitat at each reload point.", "PASS iff software-transition progress, remaining cadence, and final output match Hubitat at each reload point.", "PASS iff reload creates no duplicate subscription, timer, transition task, or command relative to Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: restart matrix has not been executed."}
+    },
+    {
+      "id": "GM-P1-46",
+      "covers": ["GM-P1-46"],
+      "title": "Platform-native device outage and recovery are fail-safe",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use one controlled and one observed entity; establish known state, stop reports or mark the device offline using each platform's native mechanism, then recover it. Do not normalize HA unknown/unavailable into a fabricated Hubitat state string."],
+        "hubitat": ["Stop or stale reports and recover the device using the pinned driver mechanism; retain the last-value/no-event behavior actually produced."],
+        "home_assistant": ["Expose the counterpart entity as unknown, unavailable, or stale according to the pinned integration, then recover it."]
+      },
+      "hubitat_action": ["Apply the platform-native outage before, during, and after Activation, stay, Turn Off, and indicator calculation, then recover reports."],
+      "ha_action": ["Apply the counterpart outage at the same normalized times, then recover the entity."],
+      "observations": ["Record operation decisions, errors, retries, diagnostics, and indicator/logical states.", "Record recovery resync and downstream commands."],
+      "comparison_criteria": ["PASS iff a platform-native controlled-device outage causes the same fail-safe send/skip decision as Hubitat without fabricating an equivalent state string.", "PASS iff a platform-native observed-device outage causes the same blocker/stay/indicator safety decision as Hubitat.", "PASS iff operation errors and outage state are visible in each platform's retained native diagnostics.", "PASS iff logical and indicator state calculations during outage match the normalized Hubitat safety outcome.", "PASS iff recovery causes the same resubscription/resynchronization decision as Hubitat.", "PASS iff post-recovery commands and final states match Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: offline/recovery behavior requires live devices."}
+    },
+    {
+      "id": "GM-P1-54",
+      "covers": ["GM-P1-54"],
+      "title": "Mode changes operate as explicit Activation and Turn Off means",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use Day, Evening, and Night modes, one light, no profile-adjust-on-mode-change behavior, Evening as an Activation means, and Night as a Turn Off means."],
+        "hubitat": ["Configure mode-becomes means independently from any per-mode lighting table."],
+        "home_assistant": ["Configure the equivalent mode entity values as explicit Activation and Turn Off means."]
+      },
+      "hubitat_action": ["From a Turned Off baseline change Day to Evening; reset, change Day to Night; activate manually, change Evening to Night; then publish or attempt a repeated unchanged Night value."],
+      "ha_action": ["Replay the same ordered mode transitions and unchanged-value attempt."],
+      "observations": ["Record mode events, selected profile, operation decisions, and command traces.", "Record logical/member state before and after every transition."],
+      "comparison_criteria": ["PASS iff entering the selected Activation mode is accepted at the same event boundary and emits the same normalized Activation trace as Hubitat.", "PASS iff entering a mode not selected for Activation emits zero Activation commands on Hubitat, emits zero on Home Assistant, and yields equal normalized no-operation traces across systems.", "PASS iff entering the selected Turn Off mode is accepted at the same event boundary and emits the same normalized Turn Off trace as Hubitat.", "PASS iff profile selection and explicit mode-operation dispatch occur in the same relative order as Hubitat.", "PASS iff an unchanged mode value emits zero Room Lighting operations on Hubitat, emits zero on Home Assistant, and yields equal normalized no-operation traces across systems."],
+      "literal_invariant_criteria": [1, 4],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: explicit mode-as-operation means have not been paired."}
+    },
+    {
+      "id": "GM-P1-55",
+      "covers": ["GM-P1-55"],
+      "title": "Reload restores each persistent state surface",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Prepare distinct active and inactive baselines containing a selected profile, independent Activation and Turn Off latches, a restore snapshot, and a preexisting-on member set."],
+        "hubitat": ["Record each state surface immediately before reinitializing the disposable child app."],
+        "home_assistant": ["Record each persisted state surface immediately before reloading the config entry."]
+      },
+      "hubitat_action": ["Reinitialize once for each isolated state surface and once with all surfaces populated."],
+      "ha_action": ["Reload at the equivalent boundary for every isolated and combined variant."],
+      "observations": ["Record each pre/post state value without collapsing surfaces into one verdict.", "Record any commands or state transitions caused by reload itself."],
+      "comparison_criteria": ["PASS iff logical Activated state reloads with the same value or reset policy as Hubitat.", "PASS iff selected profile reloads with the same value or reset policy as Hubitat.", "PASS iff the Activation latch reloads with the same value or reset policy as Hubitat.", "PASS iff the Turn Off latch reloads with the same value or reset policy as Hubitat.", "PASS iff the complete restore snapshot reloads with the same retained attributes or reset policy as Hubitat.", "PASS iff the preexisting-member set reloads with the same membership or reset policy as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: persistent state surfaces have not been compared independently."}
+    },
+    {
+      "id": "GM-P1-56",
+      "covers": ["GM-P1-56"],
+      "title": "Per-profile Act Off and Force settings remain independent",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use Day and Night profiles with opposite Act and Off participation for members A and B and opposite Force settings for already-targeted members C and D."],
+        "hubitat": ["Save distinct Act, Off, and Force columns in each profile table."],
+        "home_assistant": ["Save the equivalent participation and Force values in each profile."]
+      },
+      "hubitat_action": ["Activate and Turn Off in Day, switch to Night, repeat both operations, edit one Night flag, and return to Day."],
+      "ha_action": ["Replay the same operations, profile changes, and one-profile edit."],
+      "observations": ["Record stored profile rows and effective participant sets.", "Record skip/force decisions and commands for every operation."],
+      "comparison_criteria": ["PASS iff each profile's Act participant set equals its configured literal set on Hubitat, equals the equivalent configured set on Home Assistant, and the normalized participant sets are equal across systems.", "PASS iff each profile's Off participant set equals its configured literal set on Hubitat, equals the equivalent configured set on Home Assistant, and the normalized participant sets are equal across systems.", "PASS iff each profile's Force flags cause exactly the configured already-targeted Activation members to be commanded on Hubitat and Home Assistant and the normalized command traces are equal across systems.", "PASS iff each profile's Force flags cause exactly the configured already-off Turn Off members to be commanded on Hubitat and Home Assistant and the normalized command traces are equal across systems.", "PASS iff editing one Night participation or Force field changes zero Day fields on Hubitat, changes zero Day fields on Home Assistant, and yields equal normalized Day-row diffs across systems.", "PASS iff returning to Day restores the same effective Act, Off, and Force policy and operation traces as Hubitat."],
+      "literal_invariant_criteria": [0, 1, 2, 3, 4],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: per-profile participation and Force isolation have not been paired."}
+    },
+    {
+      "id": "GM-P1-57",
+      "covers": ["GM-P1-57"],
+      "title": "Variable level and color-temperature targets resolve safely",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use a dimmable CT light, fixed fallbacks of level 40 and 3000 K, and variable sources initially reporting level 65 and 4200 K."],
+        "hubitat": ["Configure the pinned variable level and color-temperature target selectors."],
+        "home_assistant": ["Configure equivalent numeric target entities and fixed fallbacks."]
+      },
+      "hubitat_action": ["Activate with valid values, change each source and activate again, then test unavailable, nonnumeric, below-range, and above-range values independently."],
+      "ha_action": ["Replay every valid, changed, unavailable, malformed, and out-of-range value."],
+      "observations": ["Record the source value sampled for each operation and the resolved target.", "Record command parameters, fallback decisions, errors, and final attributes."],
+      "comparison_criteria": ["PASS iff a valid variable level resolves to the same normalized level and command parameter as Hubitat.", "PASS iff a valid variable color temperature resolves to the same normalized Kelvin value and command parameter as Hubitat.", "PASS iff a changed variable value is sampled at the same operation boundary as Hubitat rather than using a stale captured value.", "PASS iff an unavailable variable level uses or rejects the fixed fallback at the same boundary and with the same diagnostics as Hubitat.", "PASS iff an unavailable variable color temperature uses or rejects the fixed fallback at the same boundary and with the same diagnostics as Hubitat.", "PASS iff nonnumeric variable values use or reject their fixed fallbacks exactly as on Hubitat.", "PASS iff below-range and above-range variable values use, clamp, or reject their fixed fallbacks exactly as on Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: variable target sampling and fallback behavior have not been paired."}
+    },
+    {
+      "id": "GM-P1-58",
+      "covers": ["GM-P1-58"],
+      "title": "Variable elapsed Turn Off duration resolves safely",
+      "priority": "P1",
+      "setup": {
+        "shared": ["Use an elapsed Turn Off means with a fixed fallback, a variable numeric duration source, and both first-event and most-recent-event baselines."],
+        "hubitat": ["Configure the pinned variable elapsed-time selector and every exposed unit."],
+        "home_assistant": ["Configure the equivalent duration entity, unit, fallback, and baseline policy."]
+      },
+      "hubitat_action": ["Activate with valid seconds and minutes values, change the source before and after scheduling, repeat Activation under both baselines, then test unavailable, nonnumeric, negative, and out-of-range values."],
+      "ha_action": ["Replay the same duration, timing, baseline, and invalid-value variants."],
+      "observations": ["Record sampled values, unit conversion, job identity, and deadline.", "Record fallback/cancellation decisions, commands, and final state."],
+      "comparison_criteria": ["PASS iff a valid seconds value produces the same normalized elapsed duration and deadline as Hubitat.", "PASS iff a valid minutes value produces the same normalized converted duration and deadline as Hubitat.", "PASS iff the variable duration is sampled at the same accepted-event boundary as Hubitat.", "PASS iff changing the variable source after a job is pending preserves or retimes that job exactly as on Hubitat.", "PASS iff unavailable and nonnumeric values use the same fixed-fallback or disabled-timer policy and diagnostics as Hubitat.", "PASS iff negative and out-of-range values use the same rejection, fallback, or clamping policy as Hubitat.", "PASS iff variable duration interacts with first-event and most-recent-event baselines exactly as on Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: variable elapsed duration behavior has not been paired."}
+    },
+    {
+      "id": "GM-P2-47",
+      "covers": ["GM-P2-47"],
+      "title": "Long-tail means and capability dropdown matrix",
+      "priority": "P2",
+      "setup": {
+        "shared": ["Provide lock, acceleration, boolean/number/string variable, arbitrary attribute, and multi-gesture button devices."],
+        "hubitat": ["Enumerate every current v1.2.3 capability-specific Means dropdown and configure one isolated case per event/operator."],
+        "home_assistant": ["Configure equivalent native or advanced triggers and record unsupported entries explicitly."]
+      },
+      "hubitat_action": ["Emit lock/unlock, acceleration active/inactive, variable changes, attribute matches/nonmatches, pushed/held/released/double-tapped, and firmware-specific values."],
+      "ha_action": ["Replay every normalized event/value."],
+      "observations": ["Record raw event payload and dropdown/operator selection.", "Record match decision, command trace, and unsupported behavior."],
+      "comparison_criteria": ["PASS iff every lock event/operator advertised by pinned Hubitat is either matched by HA on the normalized payload or recorded as a failed missing capability.", "PASS iff every acceleration event/operator advertised by pinned Hubitat is either matched by HA or recorded as failed.", "PASS iff every variable-type event/operator advertised by pinned Hubitat is either matched by HA or recorded as failed.", "PASS iff every custom-attribute event/operator advertised by pinned Hubitat is either matched by HA or recorded as failed.", "PASS iff every pushed, held, released, double-tapped, and firmware-specific button event advertised by pinned Hubitat is either matched by HA or recorded as failed.", "PASS iff each matched event/operator is exercised in every Activation and Turn Off menu where Hubitat exposes it and emits the same normalized operation trace as Hubitat in each direction.", "PASS iff Hubitat's retained inventory contains zero waived missing Home Assistant capabilities, the Home Assistant comparison report contains zero waived missing capabilities, and the normalized omission verdicts are equal across systems.", "PASS iff consecutive presses of every advertised toggle-button gesture alternate between Activation and Turn Off at the same logical-state boundaries and with the same normalized command traces as Hubitat."],
+      "literal_invariant_criteria": [6],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: current long-tail menu and devices have not been exercised."}
+    },
+    {
+      "id": "GM-P2-48",
+      "covers": ["GM-P2-48"],
+      "title": "Create Transition from captured source table to normal target table",
+      "priority": "P2",
+      "setup": {
+        "shared": ["Capture source table T at levels/colors 10/red, configure the normal Activation target table at 90/blue, and use duration 8 seconds, interval 2 seconds, with a stop switch."],
+        "hubitat": ["Select Create Transition and configure captured source table T, the normal Activation target, interval, duration, and stop switch."],
+        "home_assistant": ["Configure the equivalent captured-source-to-normal-target transition."]
+      },
+      "hubitat_action": ["Run source-to-target, issue a second Activate while the transition is running, complete, and stop at each interval boundary."],
+      "ha_action": ["Replay all completion, repeated-Activate, and stop variants."],
+      "observations": ["Record every interpolated command/value/time and transition state.", "Record stop/restart cancellation and final member states."],
+      "comparison_criteria": ["PASS iff the transition starts from captured source table T and ends at the normal Activation target table on both systems.", "PASS iff every normalized intermediate level/color value matches Hubitat.", "PASS iff command cadence and total duration match Hubitat within the retained timing tolerance.", "PASS iff a second Activate while running restarts, replaces, queues, or ignores the transition exactly as on Hubitat.", "PASS iff each stop-switch boundary halts or permits the same next command as Hubitat.", "PASS iff transition completion state/event matches Hubitat.", "PASS iff every completion, repeated-Activate, and stop variant reaches the same final member state as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: Create Transition is undocumented in critical details and not run."}
+    },
+    {
+      "id": "GM-P2-49",
+      "covers": ["GM-P2-49"],
+      "title": "Simultaneous Activation and Turn Off ordering",
+      "priority": "P2",
+      "setup": {
+        "shared": ["Use independent activation and Turn Off injectors that record each platform's actual receive order. Define a collision as both events being received within a predeclared 20 ms window; do not claim identical or microsecond injection timestamps."],
+        "hubitat": ["Enable maximum app/device logging."],
+        "home_assistant": ["Enable event-loop and controller lock diagnostics."]
+      },
+      "hubitat_action": ["Produce confirmed activate-before-off and off-before-activate receive orders 100 times each, plus 100 collision-window trials; retain the observed order of every trial."],
+      "ha_action": ["Replay the two confirmed receive-order classes and 100 collision-window trials, retaining actual receive order rather than requested send timestamps."],
+      "observations": ["Record event receive order, lock/operation order, commands, and flags for every iteration.", "Record distribution of final states and any nondeterminism."],
+      "comparison_criteria": ["PASS iff confirmed activate-before-off receive order produces the same normalized operation trace as Hubitat.", "PASS iff confirmed off-before-activate receive order produces the same normalized operation trace as Hubitat.", "PASS iff each confirmed receive-order class reaches the same final state as Hubitat.", "PASS iff collision-window trials are bucketed by actual receive order rather than requested send timestamp on both systems.", "PASS iff for any receive-order bucket that is deterministic on Hubitat, HA produces the same deterministic outcome.", "PASS iff for any receive-order bucket that is nondeterministic on Hubitat, HA's observed outcome support contains no outcome absent from Hubitat and the retained report compares the full 100-trial distributions without claiming determinism."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: race experiments have not run."}
+    },
+    {
+      "id": "GM-P2-50",
+      "covers": ["GM-P2-50"],
+      "title": "Profile change during every pending operation",
+      "priority": "P2",
+      "setup": {
+        "shared": ["Define profiles with different targets/timings and prepare activation delay, stay, grace, and transition runs."],
+        "hubitat": ["Enable profile/mode adjustment and scheduled-job logging."],
+        "home_assistant": ["Enable matching profiles and diagnostics."]
+      },
+      "hubitat_action": ["Change profile at operation start, midpoint, and final scheduling tick for each pending type."],
+      "ha_action": ["Replay every profile-change timing."],
+      "observations": ["Record target/profile resolution time and job replacement/cancellation.", "Record commands, deadlines, and final state."],
+      "comparison_criteria": ["PASS iff profile changes at activation-delay start/midpoint/final tick retain or adopt target and timing at the same boundary as Hubitat.", "PASS iff profile changes at stay start/midpoint/final tick retain or adopt duration and readiness at the same boundary as Hubitat.", "PASS iff profile changes at grace start/midpoint/final tick retain or adopt target and timing at the same boundary as Hubitat.", "PASS iff profile changes at transition start/midpoint/final tick retain or adopt endpoints/cadence at the same boundary as Hubitat.", "PASS iff pending-job replacement/cancellation traces match Hubitat for every pending type.", "PASS iff normalized command traces and final states match Hubitat for every pending type and timing class."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: profile/pending-operation matrix is absent."}
+    },
+    {
+      "id": "GM-P2-51",
+      "covers": ["GM-P2-51"],
+      "title": "Multiple delayed activations coalesce, reset, or queue",
+      "priority": "P2",
+      "setup": {
+        "shared": ["Use a 5-second activation delay and two independent activation sources."],
+        "hubitat": ["Enable scheduled-job logging and any exposed delayed-event option."],
+        "home_assistant": ["Expose named delayed jobs and deadlines."]
+      },
+      "hubitat_action": ["Send burst events, events spaced 1/4/6 seconds, alternating sources, a blocked second event, and a profile change before deadline."],
+      "ha_action": ["Replay every sequence."],
+      "observations": ["Record job count, deadline creation/reset, accepted source, and target profile.", "Record activation count, commands, and final state."],
+      "comparison_criteria": ["PASS iff burst delayed activations queue, coalesce, reset, or replace exactly as on Hubitat.", "PASS iff events spaced 1, 4, and 6 seconds create the same job-count/deadline trace as Hubitat.", "PASS iff alternating sources retain or replace source identity exactly as on Hubitat.", "PASS iff a blocked second event changes no accepted job state that Hubitat preserves.", "PASS iff a pre-deadline profile change resolves source and target profile at the same boundary as Hubitat.", "PASS iff each sequence emits the same normalized Activation command count as Hubitat.", "PASS iff each sequence reaches the same logical/member final state as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: delayed-event policy is not known."}
+    },
+    {
+      "id": "GM-P2-52",
+      "covers": ["GM-P2-52"],
+      "title": "All Set capability tolerances",
+      "priority": "P2",
+      "setup": {
+        "shared": ["Use target switch, level, RGB, CT, cover position, and tilt values with controllable reported values around each target."],
+        "hubitat": ["Configure Scene All Set indicator."],
+        "home_assistant": ["Configure equivalent All Set indicator."]
+      },
+      "hubitat_action": ["Sweep each reported attribute below, at, and above every discovered tolerance while all other attributes remain exact; separately stop reports using the pinned driver mechanism."],
+      "ha_action": ["Replay the same numeric values and driver rounding, then use the integration's native unknown/unavailable or stale-report condition without fabricating a Hubitat state string."],
+      "observations": ["Record raw/reported values and per-attribute match decisions.", "Record aggregate All Set indicator transitions."],
+      "comparison_criteria": ["PASS iff switch equality changes All Set at the same reported-state boundary as Hubitat.", "PASS iff level equality/tolerance and driver rounding change All Set at the same numeric boundary as Hubitat.", "PASS iff RGB component equality/tolerance and driver rounding change All Set at the same boundary as Hubitat.", "PASS iff color-temperature equality/tolerance and driver rounding change All Set at the same boundary as Hubitat.", "PASS iff cover-position equality/tolerance and driver rounding change All Set at the same boundary as Hubitat.", "PASS iff blind-tilt equality/tolerance and driver rounding change All Set at the same boundary as Hubitat.", "PASS iff a Hubitat stale/no-report member and its HA unknown/unavailable-or-stale counterpart each produce the same normalized fail-safe All Set outcome without equating their raw states.", "PASS iff aggregate All Set changes at the same all-members-match boundary as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: Hubitat tolerance boundaries are not measured."}
+    },
+    {
+      "id": "GM-P2-53",
+      "covers": ["GM-P2-53"],
+      "title": "Zigbee Group Messaging transport behavior",
+      "priority": "P2",
+      "setup": {
+        "shared": ["Use at least four Zigbee lights in one radio group plus one intentionally failed member; enable packet capture and command timestamps."],
+        "hubitat": ["Enable Zigbee Group Messaging for the Room Lights instance and record group ID."],
+        "home_assistant": ["Configure the closest Zigbee multicast/group transport, not an ordinary logical HA light group."]
+      },
+      "hubitat_action": ["Activate, set level/color where supported, and Turn Off with all members online and with one failed member."],
+      "ha_action": ["Replay each operation and failure variant."],
+      "observations": ["Capture radio packets, destination/group IDs, retries/acknowledgements, latency, and app commands.", "Record per-member and aggregate final state."],
+      "comparison_criteria": ["PASS iff eligible Activator operations emit the same number of application and radio commands as Hubitat.", "PASS iff Zigbee group packets use the same normalized multicast/group addressing semantics as Hubitat.", "PASS iff normalized packet issue times fall within the case's retained Hubitat timing envelope.", "PASS iff non-Zigbee or ineligible members retain the same individual-command fallback as Hubitat.", "PASS iff each operation/failure variant reaches the same per-member and aggregate final state as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: radio-level packet evidence is required."}
+    },
+    {
+      "id": "GM-P2-54",
+      "covers": ["GM-P2-54"],
+      "title": "Zigbee Group Messaging retry acknowledgement and failure matrix",
+      "priority": "P2",
+      "setup": {
+        "shared": ["Use an eligible Zigbee multicast group with all members online, then repeat with one member unreachable while retaining packet capture and per-member reports."],
+        "hubitat": ["Record application commands, radio retries, acknowledgements, and delivery/failure reports for each operation."],
+        "home_assistant": ["Record the equivalent transport-layer evidence rather than relying on logical group service calls."]
+      },
+      "hubitat_action": ["Activate, change level/color where supported, and Turn Off in the all-online and one-failed-member variants."],
+      "ha_action": ["Replay the same operations and failure placement."],
+      "observations": ["Record retry packets separately from initial multicast packets.", "Record acknowledgement or delivery evidence and failed-member outcomes separately."],
+      "comparison_criteria": ["PASS iff the all-online variant emits the same normalized retry count and retry timing as Hubitat.", "PASS iff the one-failed-member variant emits the same normalized retry count and retry timing as Hubitat.", "PASS iff the all-online variant produces the same normalized acknowledgement or delivery-confirmation evidence as Hubitat.", "PASS iff the failed member and surviving members produce the same normalized failure, acknowledgement, and final-state outcomes as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: retry and acknowledgement behavior requires packet-level paired evidence."}
+    },
+    {
+      "id": "GM-LIVE-01",
+      "covers": ["GM-LIVE-01"],
+      "title": "Current room-selection bootstrap suggestions",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Create two rooms/areas whose eligible controlled and means devices include unique members plus one deliberately duplicated logical device assignment; give all stateful devices distinctive current values."],
+        "hubitat": ["Open a new v1.2.3 Room Lights child; first select only Room A, then repeat with Rooms A and B together."],
+        "home_assistant": ["Open new-room setup; first select only Area A, then repeat with Areas A and B together."]
+      },
+      "hubitat_action": ["For the one-Room and multi-Room variants save no manual edits; export every proposed device, captured value, means, modes, and generated name."],
+      "ha_action": ["For the one-area and multi-area variants save no manual edits; export each generated equivalent configuration."],
+      "observations": ["Record preselected controlled devices and initial capture rows.", "Record proposed sensors/buttons, mode scope, and instance name."],
+      "comparison_criteria": ["PASS iff selecting the room/area proposes exactly the same normalized eligible controlled members as Hubitat.", "PASS iff every proposed controlled member receives the same normalized initially captured value as Hubitat.", "PASS iff motion, contact, illuminance, and button means are proposed for the same Activation roles as Hubitat.", "PASS iff motion, contact, illuminance, and button means are proposed for the same Turn Off roles as Hubitat, including Hubitat's current default of proposing room buttons in both directions.", "PASS iff the initial configuration applies across the same complete mode scope as Hubitat.", "PASS iff the generated room name is the same after declared name normalization.", "PASS iff selecting two Rooms/areas produces the same normalized union of controlled devices and means as Hubitat and every duplicate logical member appears exactly once on both systems.", "PASS iff the multi-Room/area variant captures the same normalized value for every union member and generates the same declared-normalized multi-Room name as Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: current automatic setup output has not been exported."}
+    },
+    {
+      "id": "GM-LIVE-02",
+      "covers": ["GM-LIVE-02"],
+      "title": "Current Device Control table and type coercion",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Use RGBW bulb, dimmer, switch, shade, blind, and button controller with known states."],
+        "hubitat": ["Add all devices and enumerate every purple Type selector and editable Activation Settings cell."],
+        "home_assistant": ["Open equivalent per-device configuration surfaces."]
+      },
+      "hubitat_action": ["Change RGBW between RGB/CT/Switch, dimmer between Dimmer/Switch, toggle Act/Off, edit every cell, and save."],
+      "ha_action": ["Perform every equivalent type and cell edit."],
+      "observations": ["Record selectable types/fields and resulting stored values.", "Activate and Turn Off after each type coercion and capture commands."],
+      "comparison_criteria": ["PASS iff every purple Hubitat Type choice has a mapped Home Assistant choice or an explicit failed omission for each pinned device.", "PASS iff every selected type stores the same normalized control semantics as Hubitat.", "PASS iff every type reveals the same capability-appropriate editable Activation fields as Hubitat.", "PASS iff Act, Off, and Force edits persist with the same row scope as Hubitat.", "PASS iff Activation commands after each type coercion match Hubitat.", "PASS iff Turn Off commands after each type coercion match Hubitat."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: v1.2.3 device-table census is incomplete."}
+    },
+    {
+      "id": "GM-LIVE-03",
+      "covers": ["GM-LIVE-03"],
+      "title": "Setup-page manual state probe and no-report marker",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Use one responsive and one command-accepting but non-reporting switch."],
+        "hubitat": ["Add both to the Device Control table."],
+        "home_assistant": ["Expose an equivalent setup probe/status surface."]
+      },
+      "hubitat_action": ["Click each table state icon on and off and wait through the UI acknowledgement window."],
+      "ha_action": ["Run the equivalent setup probes."],
+      "observations": ["Record issued command, wait duration, reported state, and displayed icon/status.", "Record whether probe results alter runtime configuration."],
+      "comparison_criteria": ["PASS iff a responsive device probe issues the same normalized on/off test sequence as Hubitat.", "PASS iff a responsive device displays success/current state at the same report boundary as Hubitat.", "PASS iff a non-reporting device displays the HA-equivalent failure marker at the same timeout/report policy boundary as Hubitat's X.", "PASS iff probing changes no persisted runtime automation setting on either system.", "PASS iff probe restoration leaves each device in the same final state as before the probe."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: no-report UI behavior has not been measured."}
+    },
+    {
+      "id": "GM-LIVE-04",
+      "covers": ["GM-LIVE-04"],
+      "title": "Update saves, resubscribes, reschedules, and discovers devices",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Create a working room with one trigger and one scheduled job; add a new eligible device after opening setup."],
+        "hubitat": ["Leave the Room Lights setup page open before adding the device."],
+        "home_assistant": ["Leave the equivalent options flow open before adding the entity."]
+      },
+      "hubitat_action": ["Press Update without leaving setup, inspect subscriptions/jobs, and reopen the device selector."],
+      "ha_action": ["Invoke the equivalent save/update action and inspect listeners/jobs/selectors."],
+      "observations": ["Record subscription and scheduled-job identities before/after Update.", "Record whether the new device becomes selectable and whether settings persist."],
+      "comparison_criteria": ["PASS iff Update/save persists the same edited configuration fields as Hubitat.", "PASS iff Update recreates the same normalized subscription set without duplicates.", "PASS iff Update recreates the same normalized scheduled-job set without duplicates.", "PASS iff the newly added eligible device becomes selectable at the same setup-flow boundary as Hubitat.", "PASS iff the update/discovery operation leaves the user in an equivalent setup context without discarding unsaved intended edits."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: current Update lifecycle has not been compared."}
+    },
+    {
+      "id": "GM-LIVE-05",
+      "covers": ["GM-LIVE-05"],
+      "title": "Stateless button controller output on Activation and Turn Off",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Use a command-recording button controller with no capturable state and one ordinary light."],
+        "hubitat": ["Add the button controller to the device table and configure output on Activation and Turn Off."],
+        "home_assistant": ["Configure equivalent stateless button output actions."]
+      },
+      "hubitat_action": ["Activate twice, Turn Off twice, and repeat while logical optimization would otherwise suppress light commands."],
+      "ha_action": ["Replay the same operation sequence."],
+      "observations": ["Record button command/action/number for every operation.", "Record whether stateless output is optimized or repeated independently of lights."],
+      "comparison_criteria": ["PASS iff each Activation sends the same button command/action/number as Hubitat.", "PASS iff each Turn Off sends the same button command/action/number as Hubitat.", "PASS iff button output occupies the same relative command order as Hubitat within each operation.", "PASS iff repeated Activation button output is emitted or suppressed exactly as on Hubitat despite light optimization.", "PASS iff repeated Turn Off button output is emitted or suppressed exactly as on Hubitat despite light optimization."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: stateless output semantics require a live controller."}
+    },
+    {
+      "id": "GM-LIVE-06",
+      "covers": ["GM-LIVE-06"],
+      "title": "v1.2.3 Activate as Group with activator ON commands",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Use two lights with different captured scene targets and create an activator device."],
+        "hubitat": ["Select the current option labeled Activate as Group with ON commands for Activator On and record all conditionally revealed controls."],
+        "home_assistant": ["Configure the intended equivalent group-on mode."]
+      },
+      "hubitat_action": ["Send activator on when members are off, partially on, fully on, and at non-target levels."],
+      "ha_action": ["Replay the same member-state vectors and on commands."],
+      "observations": ["Record whether plain on or captured scene commands are sent to each member.", "Record logical and indicator state plus command optimization."],
+      "comparison_criteria": ["PASS iff Activator ON selects plain-on versus captured-scene command semantics exactly as on Hubitat v1.2.3 for each member-state vector.", "PASS iff command fan-out recipients match Hubitat for off, partially-on, fully-on, and non-target-level vectors.", "PASS iff Act participation filters group-on recipients exactly as on Hubitat.", "PASS iff reported-state optimization skips or commands the same members as Hubitat.", "PASS iff logical and indicator state traces match Hubitat for every vector."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: this current menu option is not fully described by public docs."}
+    },
+    {
+      "id": "GM-LIVE-07",
+      "covers": ["GM-LIVE-07"],
+      "title": "Scene activator on versus level/color override",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Capture a scene with two lights at different levels/colors and expose the activator to a voice-assistant-equivalent command source."],
+        "hubitat": ["Configure scene-style activator behavior rather than Follow Activation Device group behavior."],
+        "home_assistant": ["Configure equivalent scene activator behavior."]
+      },
+      "hubitat_action": ["Send activator on, then level 70, RGB blue, CT 3000, and off from the voice command surface."],
+      "ha_action": ["Replay each normalized voice/activator command."],
+      "observations": ["Record captured-scene commands after on and direct override commands after other inputs.", "Record activator/indicator and member states."],
+      "comparison_criteria": ["PASS iff scene-style Activator ON applies the same captured per-member settings as Hubitat.", "PASS iff direct level commands override only the same captured fields and fan out to the same eligible members as Hubitat.", "PASS iff direct RGB commands override only the same captured fields and fan out to the same eligible members as Hubitat.", "PASS iff direct color-temperature commands override only the same captured fields and fan out to the same eligible members as Hubitat.", "PASS iff Activator OFF addresses the same Off-eligible members as Hubitat.", "PASS iff normalized Activator/indicator events and final member states match Hubitat for every command family."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: voice/scene command distinctions are not live-proven."}
+    },
+    {
+      "id": "GM-LIVE-08",
+      "covers": ["GM-LIVE-08"],
+      "title": "Indicator-only devices influence state without receiving commands",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Use controlled member A and indicator-only member B with Act=false and Off=false; configure All On, Any On, and All Set variants."],
+        "hubitat": ["Temporarily capture/edit B's target, then uncheck Act and Off."],
+        "home_assistant": ["Configure B as observed-only with the same target."]
+      },
+      "hubitat_action": ["Activate/Turn Off A, then directly move B through off/on/non-target/target states."],
+      "ha_action": ["Replay identical A operations and B state changes."],
+      "observations": ["Record every command addressed to B.", "Record indicator transitions from the A/B vector."],
+      "comparison_criteria": ["PASS iff indicator-only member B receives zero Room Lighting commands during Activation and Turn Off on Hubitat, receives zero on Home Assistant, and yields equal normalized zero-command traces across systems.", "PASS iff B's direct state changes influence All On at the same vector boundary as Hubitat.", "PASS iff B's direct state changes influence Any On at the same vector boundary as Hubitat.", "PASS iff B's direct exact-target/non-target changes influence All Set at the same boundary as Hubitat.", "PASS iff indicator-only changes leave logical Activated state unchanged wherever Hubitat leaves it unchanged."],
+      "literal_invariant_criteria": [0],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: observed-only member behavior lacks paired traces."}
+    },
+    {
+      "id": "GM-LIVE-09",
+      "covers": ["GM-LIVE-09"],
+      "title": "Device Fade Time and app transition remain distinct",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Use one transition-capable light and target level 90 from level 10; duration 8 seconds."],
+        "hubitat": ["Create one Device Fade Time variant and one Use transition for Activation variant with interval 2 seconds."],
+        "home_assistant": ["Create matching native and stepped variants."]
+      },
+      "hubitat_action": ["Activate each variant from the same initial state."],
+      "ha_action": ["Activate each matching variant."],
+      "observations": ["Capture exact number, parameters, and timestamps of device commands.", "Record intermediate reports and completion time."],
+      "comparison_criteria": ["PASS iff selecting native Device Fade routes to one transition-bearing device command on both systems.", "PASS iff selecting app-driven transition routes to repeated intermediate commands on both systems.", "PASS iff native Device Fade invokes zero app-driven transition commands on Hubitat and Home Assistant, app-driven transition invokes zero native-fade command paths on both systems, and the normalized exclusion traces are equal across systems."],
+      "literal_invariant_criteria": [2],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: native-versus-software command shapes are not captured."}
+    },
+    {
+      "id": "GM-LIVE-10",
+      "covers": ["GM-LIVE-10"],
+      "title": "Preset-off transition stop switch",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Use a 10-second preset-off transition at 2-second intervals and a dedicated stop switch initially off."],
+        "hubitat": ["Configure the optional switch to stop the preset-off transition."],
+        "home_assistant": ["Configure an equivalent stop control."]
+      },
+      "hubitat_action": ["Start Turn Off and toggle stop on before start, at 1/4/9 seconds, and after completion; then toggle it back off."],
+      "ha_action": ["Replay every stop timing and reset."],
+      "observations": ["Record stop-switch edge/polarity, last issued step, task state, and later commands.", "Record logical/indicator and final member state."],
+      "comparison_criteria": ["PASS iff the stop control's active polarity matches Hubitat.", "PASS iff stop active before transition start permits or suppresses start exactly as on Hubitat.", "PASS iff stop at 1, 4, and 9 seconds permits or suppresses the same next transition step as Hubitat.", "PASS iff stopping retains the same last intermediate member values as Hubitat.", "PASS iff logical and indicator state at each stop boundary match Hubitat.", "PASS iff returning the stop control inactive permits the same subsequent transition behavior as Hubitat.", "PASS iff stop changes after completion emit no unmatched transition command or state change."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: stop-switch semantics are not documented or measured."}
+    },
+    {
+      "id": "GM-LIVE-11",
+      "covers": ["GM-LIVE-11"],
+      "title": "No legacy metering delay in multi-device command burst",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Use 20 matched mixed Zigbee/Z-Wave members and capture application command timestamps. Normalize each burst to its first command; require every corresponding issue offset to be within 100 ms, HA median inter-command gap no more than 25 ms above Hubitat, and HA p95 gap no more than 50 ms above Hubitat."],
+        "hubitat": ["Use current Room Lighting without any legacy metering option."],
+        "home_assistant": ["Disable artificial command throttling unless required by the target integration."]
+      },
+      "hubitat_action": ["Activate and Turn Off the full set ten times."],
+      "ha_action": ["Replay both operations ten times."],
+      "observations": ["Record command issue order, normalized issue offsets, median and p95 inter-command gaps, and completion latency.", "Across all 400 expected member-operation opportunities, record successful settled members and require HA to have no more failures than Hubitat."],
+      "comparison_criteria": ["PASS iff corresponding normalized application command issue offsets differ by no more than 100 ms.", "PASS iff HA's median inter-command gap is no more than 25 ms above Hubitat's median.", "PASS iff HA's p95 inter-command gap is no more than 50 ms above Hubitat's p95.", "PASS iff HA records no more failed member-operation opportunities than Hubitat across the 400 expected opportunities.", "PASS iff settled member states match after every burst."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: burst timing and radio evidence are unavailable."}
+    },
+    {
+      "id": "GM-LIVE-12",
+      "covers": ["GM-LIVE-12"],
+      "title": "Exhaustive current v1.2.3 menu and conditional-field census",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Use a newly created, isolated disposable Room Lights child app and a disposable HA test entry; inventory device capabilities sufficient to reveal every conditional branch."],
+        "hubitat": ["Record Room Lighting version 1.2.3, platform version, and untouched baseline export before exploration."],
+        "home_assistant": ["Record integration commit and untouched entry export."]
+      },
+      "hubitat_action": ["Enumerate every main-page, Means to Activate, Activate Options, Means to Turn Off, Turn Off Options, periods/modes, activator, indicator, transition, preset, and advanced selection; record revealed fields without saving destructive changes."],
+      "ha_action": ["Enumerate and export every equivalent configuration path and revealed field."],
+      "observations": ["Retain ordered screenshots/DOM labels, option values, defaults, dependencies, validation ranges, and generated device entities.", "Produce a normalized one-to-one menu/field map including absent choices on either side."],
+      "comparison_criteria": ["PASS iff every v1.2.3 option has a reviewed Home Assistant path or an explicit recorded omission.", "PASS iff every exposed default has a reviewed one-to-one mapping or explicit mismatch.", "PASS iff every validation constraint has a reviewed one-to-one mapping or explicit mismatch.", "PASS iff every conditional reveal dependency has a reviewed one-to-one mapping or explicit mismatch.", "PASS iff the Hubitat census has zero unexplained omissions, the Home Assistant map has zero unexplained omissions, and the normalized omission inventories are equal across systems.", "PASS iff every Activation and Turn Off condition family/operator advertised by the declared Hubitat sources is present in the retained pinned-version menu census or recorded as a source/version discrepancy with an explicit Home Assistant disposition.", "PASS iff every disable and re-enable event family/operator advertised by the declared Hubitat sources is present in the retained pinned-version menu census or recorded as a source/version discrepancy with an explicit Home Assistant disposition.", "PASS iff opening a Room Lights child created before Hubitat 2.3.3 clears legacy opt-out Zigbee Group Messaging until the user affirmatively reselects and saves it, the Home Assistant migration path applies the equivalent literal state transition or records a failed omission, and the normalized migration verdicts are equal across systems."],
+      "literal_invariant_criteria": [4, 7],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: public prose omits screenshot-only/current conditional menus."}
+    },
+    {
+      "id": "GM-LIVE-13",
+      "covers": ["GM-LIVE-13"],
+      "title": "Legacy lighting app import preserves behavior",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Create representative Motion Lighting, Mode Lighting, Group-2.1, Scene-1.2, and Scene Transition instances with exported configs and baseline traces."],
+        "hubitat": ["Import each legacy instance into Room Lighting v1.2.3 using the supported import path."],
+        "home_assistant": ["Import or manually map the same legacy semantics into disposable room entries."]
+      },
+      "hubitat_action": ["Replay each legacy baseline sequence against the imported Room Lights child."],
+      "ha_action": ["Replay each baseline against the mapped HA room."],
+      "observations": ["Diff pre-import legacy and post-import Room Lights configuration/child devices.", "Record commands, timers, logical/indicator states, and final states for all three implementations."],
+      "comparison_criteria": ["PASS iff imported Hubitat Motion Lighting reproduces its retained legacy baseline trace.", "PASS iff imported Hubitat Mode Lighting reproduces its retained legacy baseline trace.", "PASS iff imported Hubitat Group-2.1 reproduces its retained legacy baseline trace.", "PASS iff imported Hubitat Scene-1.2 reproduces its retained legacy baseline trace.", "PASS iff imported Hubitat Scene Transition reproduces its retained legacy baseline trace.", "PASS iff the mapped HA room matches the imported Room Lights command/timer/state trace for each legacy app class.", "PASS iff imported/mapped child-device and configuration differences are all explained and reviewed."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: legacy import equivalence has not been retained."}
+    },
+    {
+      "id": "GM-LIVE-14",
+      "covers": ["GM-LIVE-14"],
+      "title": "Current multi-device blocker and no-one-home semantics",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Use two switches, two contacts, two illuminance sensors, and two presence sensors with fully controllable states."],
+        "hubitat": ["For each blocker family, select both devices; separately configure no one is home with both presence sensors."],
+        "home_assistant": ["Configure semantically equivalent blocker groups."]
+      },
+      "hubitat_action": ["Enumerate every two-device truth vector and attempt Activation and Turn Off; for presence enumerate present/present, present/not-present, not-present/present, and not-present/not-present, then create a native stale/no-report condition."],
+      "ha_action": ["Replay every truth/state vector, then expose the counterpart presence entity as unknown/unavailable or stale according to its integration."],
+      "observations": ["Record raw vector, aggregate blocker result, and operation decision.", "Record command count and logical state."],
+      "comparison_criteria": ["PASS iff two-switch blockers reject an operation exactly when the same any-selected-member predicate rejects it on Hubitat.", "PASS iff two-contact blockers reject an operation exactly when the same any-selected-member predicate rejects it on Hubitat.", "PASS iff two-illuminance blockers reject an operation exactly when the same any-selected-member predicate rejects it on Hubitat.", "PASS iff no-one-home rejects or permits each complete present/not-present vector exactly as on Hubitat.", "PASS iff a Hubitat stale/no-report presence device and its HA unknown/unavailable-or-stale counterpart each produce the same normalized fail-safe blocker outcome without equating raw state strings.", "PASS iff Activation time-window, weekday, mode, and manual-off condition families accept or reject every boundary vector exactly as on Hubitat.", "PASS iff Turn Off active-motion, time-window, weekday, mode, and stays-pending condition families accept or reject every boundary vector exactly as on Hubitat.", "PASS iff every remaining pinned condition operator not covered by the guided families emits the same normalized match decision and operation trace as Hubitat or is recorded as a failed missing capability."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: documented aggregate semantics still require current live confirmation."}
+    },
+    {
+      "id": "GM-LIVE-15",
+      "covers": ["GM-LIVE-15"],
+      "title": "Authoritative contact and lock direction claims are resolved",
+      "priority": "LIVE",
+      "setup": {
+        "shared": ["Use controllable contact and lock devices capable of both state transitions and retain the declared public-document, feature-page, pinned-platform, and Room Lighting child-app versions."],
+        "hubitat": ["Inventory the exact Activation and Turn Off direction choices in the pinned child and configure every direction actually exposed."],
+        "home_assistant": ["Configure each equivalent first-class path; record a missing path as a failed omission rather than substituting an unrelated custom trigger."]
+      },
+      "hubitat_action": ["Emit contact open, contact closed, lock locked, and lock unlocked transitions from known opposite states for every menu in which each direction is advertised or exposed."],
+      "ha_action": ["Replay every direction that has a declared equivalent and retain explicit failed-omission records for the rest."],
+      "observations": ["Retain source claim, pinned menu option, raw event, accepted operation, and command trace for each direction.", "Retain explicit version/source discrepancies and Home Assistant omissions without waivers."],
+      "comparison_criteria": ["PASS iff every contact/lock direction claimed by each declared Hubitat source has a pinned-version disposition and every source-versus-pin discrepancy is explicit rather than silently omitted.", "PASS iff every exposed contact-open and contact-closed Activation direction emits the same normalized accepted-event and Activation trace as Hubitat or is recorded as a failed missing Home Assistant capability.", "PASS iff every exposed contact-open and contact-closed Turn Off direction emits the same normalized accepted-event and Turn Off trace as Hubitat or is recorded as a failed missing Home Assistant capability.", "PASS iff every exposed lock-locked and lock-unlocked Activation direction emits the same normalized accepted-event and Activation trace as Hubitat or is recorded as a failed missing Home Assistant capability.", "PASS iff every exposed lock-locked and lock-unlocked Turn Off direction emits the same normalized accepted-event and Turn Off trace as Hubitat or is recorded as a failed missing Home Assistant capability."],
+      "live_evidence": {"status": "unproven", "hubitat_bundle": null, "home_assistant_bundle": null, "comparison_report": null, "run_metadata": null, "reason": "UNPROVEN: public contact/lock claims conflict with the pinned census and require explicit live resolution."}
+    }
+  ]
+}

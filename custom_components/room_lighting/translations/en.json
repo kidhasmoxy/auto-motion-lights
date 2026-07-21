@@ -1,0 +1,1419 @@
+{
+  "title": "Room Lighting",
+  "config": {
+    "flow_title": "Room Lighting: {name}",
+    "step": {
+      "user": {
+        "title": "Create a room lighting automation",
+        "description": "Set up a room manually or import a Hubitat Export/Import/Clone JSON document. Import source text is parsed in memory and is never saved in the config entry.",
+        "menu_options": {
+          "manual": "Manual room setup",
+          "import_hubitat": "Import Hubitat export"
+        }
+      },
+      "manual": {
+        "title": "Manual room setup",
+        "description": "Create one Room Lighting entry for this room. You can add another entry for every additional room.",
+        "data": {
+          "name": "Room name",
+          "area_id": "Home Assistant area",
+          "mode_entity": "Mode select entity"
+        },
+        "data_description": {
+          "name": "Used for the config entry, helper entities, actions, and diagnostics.",
+          "area_id": "Optional. Associates this room with an existing Home Assistant area.",
+          "mode_entity": "Optional input select or select used by guided Mode becomes values and mode-to-profile mappings."
+        }
+      },
+      "import_hubitat": {
+        "title": "Import a Hubitat lighting app",
+        "description": "Paste the complete contents of a downloaded Hubitat Export/Import/Clone JSON file. Raw text and credentials are never retained. Import supports conservative recognition of Room Lighting and legacy lighting-app data; every uncertain field must be reviewed before saving.",
+        "data": {
+          "hubitat_export": "Hubitat export JSON"
+        },
+        "data_description": {
+          "hubitat_export": "Paste the file contents here. Both ordinary JSON and Hubitat's whole-document-escaped representation are accepted."
+        }
+      },
+      "import_hubitat_app": {
+        "title": "Choose a Hubitat child app",
+        "description": "This document contains more than one child app. Choose the one to import.",
+        "data": {
+          "hubitat_app_id": "Hubitat child app"
+        }
+      },
+      "import_hubitat_mapping": {
+        "title": "Map Hubitat devices",
+        "description": "Map all {device_count} referenced Hubitat devices for child app {source_app_id}. Optional room and mode mappings use existing Home Assistant areas and select entities. IDs are never guessed from labels.",
+        "data": {
+          "device_mappings": "Hubitat device to Home Assistant entity mappings",
+          "area_id": "Home Assistant area for the Hubitat room",
+          "mode_entity": "Home Assistant mode select entity"
+        }
+      },
+      "import_hubitat_review": {
+        "title": "Review and confirm Hubitat import",
+        "description": "Recognized source type: {source_kind}. Review is mandatory. Parser warnings ({warning_count}):\n{warnings}\n\nRetained but unmapped groups:\n{unmapped}\n\nBehavior disabled pending verification:\n{disabled}\n\nOnly the normalized Room Lighting configuration will be saved; the export text and report are discarded.",
+        "data": {
+          "confirm_import": "I reviewed the warnings and want to import this configuration"
+        }
+      },
+      "devices": {
+        "title": "Choose controlled devices",
+        "description": "Select the lights, switches, input boolean toggle helpers, fans, covers, or buttons this room controls. The current actionable state of every selected device is captured as its initial Activation target.",
+        "data": {
+          "controlled_entities": "Controlled devices"
+        }
+      },
+      "activation": {
+        "title": "Means to activate",
+        "description": "Any configured means can activate the room. Leave a field empty when that means should not be used.",
+        "data": {
+          "motion_entities": "Motion sensors that activate",
+          "contact_entities": "Contacts that activate when opened",
+          "contact_close_entities": "Contacts that activate when closed (documented compatibility)",
+          "illuminance_entities": "Illuminance sensors",
+          "illuminance_below": "Activate below illuminance",
+          "illuminance_below_entity": "Variable activation illuminance threshold",
+          "switch_on_entities": "Switches that activate when turned on",
+          "switch_on_physical_only": "Use physical turn-on events only",
+          "switch_off_entities": "Switches that activate when turned off",
+          "switch_off_physical_only": "Use physical turn-off events only",
+          "button_entities": "Stateless button entities",
+          "button_triggers": "Button gesture triggers",
+          "toggle_entities": "Controls that toggle the room",
+          "toggle_triggers": "Button gestures that toggle the room",
+          "arrival_entities": "People or devices that activate on arrival",
+          "acceleration_entities": "Acceleration or vibration sensors",
+          "boolean_entities": "Input booleans that activate",
+          "mode_values": "Mode values that activate",
+          "time": "Time is clock time",
+          "time_event": "Time is event",
+          "sun_offset": "Time is sun offset",
+          "day_time": "Days of Week Schedule clock time",
+          "day_time_event": "Days of Week Schedule event",
+          "day_sun_offset": "Days of Week Schedule sun offset",
+          "weekdays": "Days of Week Schedule weekdays",
+          "lock_entities": "Locks that activate when unlocked",
+          "lock_locked_entities": "Locks that activate when locked (documented compatibility)",
+          "custom_triggers": "Additional activation triggers",
+          "do_not_activate": "Don't Activate"
+        },
+        "data_description": {
+          "motion_entities": "Activation occurs when any selected motion, occupancy, or presence sensor becomes active.",
+          "contact_entities": "Activation occurs when any selected contact opens.",
+          "contact_close_entities": "Compatibility with Hubitat's public documented feature surface: activate when a selected contact changes from open to closed. This direction is not attributed to the pinned v1.2.3 menu evidence.",
+          "illuminance_entities": "A reading from any selected sensor can activate the room when it is below the threshold.",
+          "illuminance_below": "Maximum illuminance reading that permits an illuminance activation.",
+          "illuminance_below_entity": "Optional sensor, input number, or number whose numeric state supplies the threshold at each report. The configured numeric threshold remains the fallback.",
+          "switch_on_entities": "Activation occurs when any selected switch, light, or input boolean turns on.",
+          "switch_on_physical_only": "Ignore turn-on events identified as automation-originated. Physical-origin detection is best effort and depends on context metadata supplied by the source integration.",
+          "switch_off_entities": "Activation occurs when any selected switch, light, or input boolean turns off.",
+          "switch_off_physical_only": "Ignore turn-off events identified as automation-originated. Physical-origin detection is best effort and depends on context metadata supplied by the source integration.",
+          "button_entities": "Use for button entities whose state changes on a press. Use gesture triggers below for device events such as held or double-pressed.",
+          "button_triggers": "Use Home Assistant's trigger editor for pressed, held, released, double-pressed, or device-specific button events.",
+          "toggle_entities": "Any state change toggles the room between its logical activated and off states.",
+          "toggle_triggers": "Use Home Assistant's trigger editor for pressed, held, double-pressed, or other device events that toggle the room with normal button semantics.",
+          "arrival_entities": "Activation occurs when any selected person or tracker arrives, or a selected presence sensor becomes active.",
+          "acceleration_entities": "Activation occurs when any selected binary sensor becomes active.",
+          "boolean_entities": "Activation occurs when any selected input boolean turns on.",
+          "mode_values": "Exact values of the mode select entity that should activate the room.",
+          "time": "Clock time used by the independent Time is activation means.",
+          "time_event": "Choose a fixed clock time, sunrise, or sunset for the independent Time is means.",
+          "sun_offset": "Seconds before or after the Time is sunrise or sunset event.",
+          "day_time": "Clock time used by the separate Days of Week Schedule activation means.",
+          "day_time_event": "Choose a fixed clock time, sunrise, or sunset for the Days of Week Schedule.",
+          "day_sun_offset": "Seconds before or after the Days of Week Schedule sunrise or sunset event.",
+          "weekdays": "Weekdays on which the Days of Week Schedule may activate. Choose at least one day to enable it.",
+          "lock_entities": "Activation occurs when any selected lock changes to unlocked.",
+          "lock_locked_entities": "Compatibility with Hubitat's public documented feature surface: activate when a selected lock changes from a known available state to locked. This direction is not attributed to the pinned v1.2.3 menu evidence.",
+          "custom_triggers": "Any trigger created here becomes another means to activate the room.",
+          "do_not_activate": "Disable configured automatic Activation means while retaining Turn Off behavior. The Test Activate action remains available for setup verification."
+        }
+      },
+      "activation_blockers": {
+        "title": "Limit activation under these conditions",
+        "description": "These are Hubitat-style OR blockers: if any configured condition is true, Activation is prevented. Changing a blocker never triggers Activation.",
+        "data": {
+          "switch_on_entities": "Switch is on",
+          "switch_off_entities": "Switch is off",
+          "contact_entities": "Contact is open",
+          "contact_close_entities": "Contact is closed",
+          "illuminance_entities": "Illuminance sensors",
+          "illuminance_above": "Illuminance is above",
+          "illuminance_above_entity": "Variable illuminance limit",
+          "presence_entities": "No one is home among these presence entities",
+          "time_start": "Blocked interval start",
+          "time_end": "Blocked interval end",
+          "weekdays": "Blocked days of the week",
+          "mode_values": "Blocked mode values",
+          "manual_off": "Don't Activate after a manual Turn Off",
+          "custom_conditions": "Custom attribute or Home Assistant blockers"
+        }
+      },
+      "turn_off": {
+        "title": "Means to turn off",
+        "description": "Configure the events and aggregate stays rules that turn the room off. Any and All sensor groups are evaluated independently.",
+        "data": {
+          "any_motion_entities": "Turn off when any motion sensor becomes inactive",
+          "all_motion_entities": "Turn off after all motion sensors stay inactive",
+          "motion_stay_seconds": "All-motion inactive stay duration",
+          "any_contact_entities": "Turn off when any contact closes",
+          "any_contact_open_entities": "Turn off when any contact opens (documented compatibility)",
+          "all_contact_entities": "Turn off after all contacts stay closed",
+          "contact_stay_seconds": "All-contact closed stay duration",
+          "illuminance_entities": "Illuminance sensors",
+          "illuminance_above": "Turn off above illuminance",
+          "illuminance_above_entity": "Variable turn-off illuminance threshold",
+          "switch_on_entities": "Switches that turn the room off when turned on",
+          "switch_on_physical_only": "Use physical turn-on events only",
+          "switch_off_entities": "Switches that turn the room off when turned off",
+          "switch_off_physical_only": "Use physical turn-off events only",
+          "button_entities": "Stateless button entities",
+          "button_triggers": "Button gesture triggers",
+          "departure_entities": "People or devices that must all be away",
+          "lock_locked_entities": "Turn off when any lock is locked (documented compatibility)",
+          "lock_unlocked_entities": "Turn off when any lock is unlocked (documented compatibility)",
+          "mode_values": "Mode values that turn off",
+          "time": "Time is clock time",
+          "time_event": "Time is event",
+          "sun_offset": "Time is sun offset",
+          "day_time": "Days of Week Schedule clock time",
+          "day_time_event": "Days of Week Schedule event",
+          "day_sun_offset": "Days of Week Schedule sun offset",
+          "weekdays": "Days of Week Schedule weekdays",
+          "elapsed_seconds": "Elapsed-time duration",
+          "elapsed_from": "Measure elapsed time from",
+          "elapsed_entity": "Entity-provided elapsed duration",
+          "elapsed_entity_unit": "Entity duration unit",
+          "custom_triggers": "Additional turn-off triggers",
+          "do_not_turn_off": "Don't Turn Off"
+        },
+        "data_description": {
+          "any_motion_entities": "Turn off immediately when any selected motion, occupancy, or presence sensor becomes inactive.",
+          "all_motion_entities": "Start the motion stay timer only when every selected sensor is inactive.",
+          "motion_stay_seconds": "How long all selected motion sensors must remain inactive before turning off.",
+          "any_contact_entities": "Turn off immediately when any selected contact closes.",
+          "any_contact_open_entities": "Compatibility with Hubitat's public documented feature surface: turn off immediately when a selected contact changes from closed to open. This direction is not attributed to the pinned v1.2.3 menu evidence.",
+          "all_contact_entities": "Start the contact stay timer only when every selected contact is closed.",
+          "contact_stay_seconds": "How long all selected contacts must remain closed before turning off.",
+          "illuminance_entities": "A reading from any selected sensor can turn the room off when it is above the threshold.",
+          "illuminance_above": "Minimum illuminance reading that causes an illuminance turn off.",
+          "illuminance_above_entity": "Optional sensor, input number, or number whose numeric state supplies the threshold at each report. The configured numeric threshold remains the fallback.",
+          "switch_on_entities": "Turn off when any selected switch, light, or input boolean turns on.",
+          "switch_on_physical_only": "Ignore turn-on events identified as automation-originated. Physical-origin detection is best effort and depends on context metadata supplied by the source integration.",
+          "switch_off_entities": "Turn off when any selected switch, light, or input boolean turns off.",
+          "switch_off_physical_only": "Ignore turn-off events identified as automation-originated. Physical-origin detection is best effort and depends on context metadata supplied by the source integration.",
+          "button_entities": "Use for button entities whose state changes on a press. Use gesture triggers below for device events such as held or double-pressed.",
+          "button_triggers": "Use Home Assistant's trigger editor for pressed, held, released, double-pressed, or device-specific button events.",
+          "departure_entities": "After a selected entity changes from present to absent, turn off only when every selected person or tracker is away and every selected presence sensor is inactive.",
+          "lock_locked_entities": "Compatibility with Hubitat's public documented feature surface: turn off when a selected lock changes from a known available state to locked. This direction is not attributed to the pinned v1.2.3 menu evidence.",
+          "lock_unlocked_entities": "Compatibility with Hubitat's public documented feature surface: turn off when a selected lock changes from a known available state to unlocked. This direction is not attributed to the pinned v1.2.3 menu evidence.",
+          "mode_values": "Exact values of the mode select entity that should turn the room off.",
+          "time": "Clock time used by the independent Time is turn-off means.",
+          "time_event": "Choose a fixed clock time, sunrise, or sunset for the independent Time is means.",
+          "sun_offset": "Seconds before or after the Time is sunrise or sunset event.",
+          "day_time": "Clock time used by the separate Days of Week Schedule turn-off means.",
+          "day_time_event": "Choose a fixed clock time, sunrise, or sunset for the Days of Week Schedule.",
+          "day_sun_offset": "Seconds before or after the Days of Week Schedule sunrise or sunset event.",
+          "weekdays": "Weekdays on which the Days of Week Schedule may turn the room off. Choose at least one day to enable it.",
+          "elapsed_seconds": "Turn off this many seconds after the first or most recent activation event. Set to zero to disable.",
+          "elapsed_from": "Choose whether later activation events restart the elapsed-time countdown.",
+          "elapsed_entity": "Optional sensor, number, or input number whose current value replaces Elapsed-time duration.",
+          "elapsed_entity_unit": "Interpret the entity's numeric state as seconds or minutes.",
+          "custom_triggers": "Any trigger created here becomes another means to turn the room off.",
+          "do_not_turn_off": "Disable configured automatic Turn Off means while retaining Activation behavior. The Test Turn Off action remains available for setup verification."
+        }
+      },
+      "off_blockers": {
+        "title": "Limit turning off under these conditions",
+        "description": "These are Hubitat-style OR blockers: if any configured condition is true, Turn Off is prevented. Changing a blocker never triggers Turn Off.",
+        "data": {
+          "switch_on_entities": "Switch is on",
+          "switch_off_entities": "Switch is off",
+          "contact_entities": "Contact is open",
+          "contact_close_entities": "Contact is closed",
+          "motion_entities": "Motion is active",
+          "illuminance_entities": "Illuminance sensors",
+          "illuminance_below": "Illuminance is below",
+          "illuminance_below_entity": "Variable illuminance limit",
+          "presence_entities": "Someone is home among these presence entities",
+          "time_start": "Blocked interval start",
+          "time_end": "Blocked interval end",
+          "weekdays": "Blocked days of the week",
+          "mode_values": "Blocked mode values",
+          "preexisting_on": "Don't Turn Off when a controlled device was already on",
+          "stays_pending": "Don't Turn Off while a stays timer is pending",
+          "custom_conditions": "Custom attribute or Home Assistant blockers"
+        }
+      },
+      "behavior": {
+        "title": "Behavior and transitions",
+        "description": "These options reproduce Room Lighting delays, fades, partial-state handling, manual overrides, indicator logic, and restriction bypasses.",
+        "data": {
+          "activation_delay": "Activation delay",
+          "off_delay": "Turn Off delay",
+          "fade_seconds": "Device fade duration",
+          "transition_seconds": "App-driven activation transition duration",
+          "transition_interval": "Stepped transition update interval",
+          "off_transition_seconds": "Preset Turn Off transition duration",
+          "off_transition_interval": "Turn Off transition update interval",
+          "off_transition_stop_entity": "Switch that stops a Turn Off transition",
+          "grace_seconds": "Preset Turn Off grace period",
+          "transition_mode": "Transition method",
+          "off_method": "Turn Off method",
+          "activate_even_if_partial": "Activate when logical Activation is partial",
+          "turn_off_even_if_partial": "Turn Off when logically off but devices may remain on",
+          "activate_only_triggering_switch": "Switch means controls only its triggering switch",
+          "force_all": "Always send commands to every device",
+          "manual_off_lockout": "Manual Turn Off locks out automatic Activation",
+          "manual_off_reset_on_profile_change": "Clear manual Turn Off lockout when the profile changes",
+          "manual_level_override": "Manual level changes block motion-based Turn Off",
+          "manual_level_physical_only": "Use physical level changes only",
+          "wait_for_both": "Wait for both motion and contact stays",
+          "block_while_stays_pending": "Block other Turn Off means while a stays timer is pending",
+          "preserve_preexisting_on": "Preserve devices that were already on",
+          "adjust_on_profile_change": "Apply profile targets while logically Activated",
+          "activator_ignore_activation_conditions": "Activator ignores Activation conditions",
+          "activator_ignore_off_conditions": "Activator ignores Turn Off conditions",
+          "activator_group_on": "Activator on sends plain on commands instead of applying the table",
+          "indicator": "Activated indicator rule",
+          "indicator_entities": "Entities used by the indicator",
+          "all_off_entities": "Entities that reconcile the room to logically off",
+          "use_transition_for_activation": "Use app-driven transition for activation",
+          "create_activator": "Create Activator entities",
+          "create_capture_device": "Create a capture button entity",
+          "activator_type": "Activator capability type",
+          "activator_name": "Activator name",
+          "zigbee_group_entity": "Activator group transport entity",
+          "zigbee_group_members": "Confirmed group member lights"
+        },
+        "data_description": {
+          "fade_seconds": "Transition duration sent directly to devices that support a native fade or transition.",
+          "use_transition_for_activation": "Gradually interpolate activation targets in Room Lighting instead of only sending each target once.",
+          "transition_seconds": "Total duration of the app-driven activation transition.",
+          "transition_interval": "Delay between app-driven updates when Transition method is stepped.",
+          "off_transition_seconds": "Total duration of the transition to the selected preset Turn Off table.",
+          "off_transition_interval": "Delay between app-driven updates while transitioning to preset Turn Off settings.",
+          "off_transition_stop_entity": "Optional switch or input boolean whose transition to on stops a running preset Turn Off transition at its current values.",
+          "grace_seconds": "How long to hold preset Turn Off values before the final hard off.",
+          "activate_even_if_partial": "While the room is logically Activated, allow another Activation when at least one configured Activation target is not set.",
+          "turn_off_even_if_partial": "Allow a Turn Off means to run while the room is logically off, including vacancy cleanup of devices that remain on.",
+          "manual_off_reset_on_profile_change": "Clear the manual-off latch whenever mode or time-period selection changes the active profile.",
+          "manual_level_override": "A qualifying manual level change prevents only motion-based Turn Off; other configured Turn Off means remain available.",
+          "manual_level_physical_only": "Only latch a manual level override when Home Assistant provides source context indicating a physical device change. Source detection is best-effort and depends on the device integration.",
+          "adjust_on_profile_change": "Apply the new profile targets only when the room is logically Activated. Changing profiles while logically off does not activate the room.",
+          "activator_group_on": "Make a plain Activator ON command send plain ON semantics instead of applying each captured Activation target. This is independent of whether group transport is configured.",
+          "create_activator": "Create optional Activator capability surfaces that activate, turn off, and report the configured indicator state for this room.",
+          "create_capture_device": "Create a button entity equivalent to Hubitat's Capture Device. Pressing it records current controlled-device values in the active Activation profile.",
+          "activator_type": "Choose the Activator capabilities. Bulb preserves the original full-color Home Assistant light. Full exposes separate light, shade, switch, and ordinary push-button entities because Home Assistant does not combine those domains into one multi-capability entity.",
+          "activator_name": "Optional name for the activator. When blank, the room name followed by Activator is used.",
+          "zigbee_group_entity": "Optional light or group entity used only for Activator ON, OFF, level, color, and Kelvin commands. Ordinary Room Lighting activation and turn-off means always use member commands. Eligible confirmed members receive one Home Assistant entity service call; other controlled devices receive individual calls.",
+          "zigbee_group_members": "Required when the group entity does not report its member entity IDs. Select the exact lights actually contained by the group. This is a user declaration, not verification of radio membership, multicast, acknowledgements, or retries.",
+          "indicator": "Controls the Activator surfaces' reported active state and is relevant only when Activator entities are created.",
+          "indicator_entities": "Entities evaluated by the selected activator indicator rule.",
+          "all_off_entities": "When all selected entities are available and off, clear the room's logical Activated state. This list is for state reconciliation, not Turn Off command targeting."
+        }
+      },
+      "advanced": {
+        "title": "Advanced Home Assistant rules",
+        "description": "Conditions are OR blockers: any true condition blocks its operation. Trigger fields add custom means or independently disable and re-enable Activation and Turn Off operations.",
+        "data": {
+          "activation_conditions": "Activation blockers (any true condition blocks)",
+          "off_conditions": "Turn Off blockers (any true condition blocks)",
+          "activation_triggers": "Additional Activation triggers",
+          "off_triggers": "Additional Turn Off triggers",
+          "disable_activation_triggers": "Triggers that disable Activation operations",
+          "enable_activation_triggers": "Triggers that re-enable Activation operations",
+          "disable_off_triggers": "Triggers that disable Turn Off operations",
+          "enable_off_triggers": "Triggers that re-enable Turn Off operations",
+          "capture_triggers": "Existing-device Capture triggers"
+        },
+        "data_description": {
+          "activation_conditions": "Each configured condition is an independent blocker. If any condition evaluates true, Activation is blocked.",
+          "off_conditions": "Each configured condition is an independent blocker. If any condition evaluates true, Turn Off is blocked.",
+          "disable_activation_triggers": "Any matching trigger sets only the Activation operation latch; it does not pause Turn Off or the whole app.",
+          "enable_activation_triggers": "Any matching trigger clears only the Activation operation latch; it does not re-enable Turn Off or clear App Pause.",
+          "disable_off_triggers": "Any matching trigger sets only the Turn Off operation latch; it does not pause Activation or the whole app.",
+          "enable_off_triggers": "Any matching trigger clears only the Turn Off operation latch; it does not re-enable Activation or clear App Pause."
+        }
+      }
+    },
+    "error": {
+      "no_devices": "Select at least one controlled device.",
+      "illuminance_threshold_required": "Enter a fixed illuminance threshold or choose an entity that supplies it.",
+      "time_range_pair_required": "Enter both the start and end of the blocked time range.",
+      "blocker_mode_entity_required": "Choose a mode select entity in Room name and area before adding blocked modes.",
+      "means_mode_entity_required": "Choose a mode select entity before adding mode-based Activation or Turn Off values.",
+      "mode_entity_in_use": "Remove mode-based Activation, Turn Off, and blocker values before clearing the mode select entity.",
+      "activation_reenable_required": "Add at least one trigger that re-enables Activation operations whenever a disable-Activation trigger is configured.",
+      "off_reenable_required": "Add at least one trigger that re-enables Turn Off operations whenever a disable-Turn Off trigger is configured.",
+      "invalid_hubitat_export": "The pasted value is not a valid, supported Hubitat export JSON document. No source text was retained.",
+      "invalid_hubitat_app": "Choose a child app contained in this export.",
+      "unsupported_hubitat_app": "This child is not Room Lighting, Motion Lighting, Mode Lighting, Group-2.1, Scene-1.2, or Scene Transition.",
+      "invalid_device_mapping": "Use each listed Hubitat device exactly once and do not add unknown device IDs.",
+      "incomplete_device_mapping": "Map every referenced Hubitat device exactly once.",
+      "invalid_entity_mapping": "Every mapping must use a valid Home Assistant entity ID.",
+      "unsupported_entity_mapping": "Map Hubitat devices only to supported controlled entities.",
+      "unknown_entity_mapping": "Choose Home Assistant entities that currently exist.",
+      "duplicate_entity_mapping": "Map each Hubitat device to a different Home Assistant entity.",
+      "invalid_area_mapping": "Choose an area that currently exists in Home Assistant.",
+      "invalid_mode_mapping": "Choose an input_select or select entity for the mode mapping.",
+      "unknown_mode_mapping": "Choose a mode select entity that currently exists in Home Assistant.",
+      "import_confirmation_required": "Review the warnings and explicitly enable confirmation before importing."
+    },
+    "abort": {
+      "import_not_parsed": "The transient Hubitat export is no longer available. Start the import again.",
+      "import_not_mapped": "The transient Hubitat import mapping is no longer available. Start the import again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Room Lighting settings",
+        "description": "Choose the part of this room to edit. Saving an edit reloads only this Room Lighting entry.",
+        "menu_options": {
+          "room": "Room name and area",
+          "refresh_area": "Refresh suggestions from the area",
+          "devices": "Controlled devices",
+          "activation": "Means to activate",
+          "activation_blockers": "Activation conditions and limits",
+          "turn_off": "Means to turn off",
+          "off_blockers": "Turn Off conditions and limits",
+          "behavior": "Behavior and transitions",
+          "advanced": "Advanced conditions and triggers",
+          "device": "Edit one device",
+          "device_probe": "Test device reports",
+          "profile_device": "Edit a profile device row",
+          "capture_profile": "Capture a named profile",
+          "profile_capture": "Capture into an existing profile",
+          "profile_manage": "Rename, re-time, or delete a profile",
+          "profiles": "Profile selection rules",
+          "day_groups": "Day groups",
+          "periods": "Time periods",
+          "capture_transition_source": "Capture Transition Source (T)",
+          "scene_transition": "Create Transition",
+          "import_hubitat": "Replace from Hubitat export"
+        }
+      },
+      "import_hubitat": {
+        "title": "Replace from a Hubitat lighting app",
+        "description": "Paste the complete contents of a downloaded Hubitat Export/Import/Clone JSON file. Nothing changes until the final review is explicitly confirmed. Raw text and credentials are never retained.",
+        "data": {
+          "hubitat_export": "Hubitat export JSON"
+        },
+        "data_description": {
+          "hubitat_export": "Paste the file contents here. Both ordinary JSON and Hubitat's whole-document-escaped representation are accepted."
+        }
+      },
+      "import_hubitat_app": {
+        "title": "Choose a Hubitat child app",
+        "description": "This document contains more than one child app. Choose the one that should replace this entry.",
+        "data": {
+          "hubitat_app_id": "Hubitat child app"
+        }
+      },
+      "import_hubitat_mapping": {
+        "title": "Map Hubitat devices",
+        "description": "Map all {device_count} referenced Hubitat devices for child app {source_app_id}. Optional room and mode mappings use existing Home Assistant areas and select entities. IDs are never guessed from labels.",
+        "data": {
+          "device_mappings": "Hubitat device to Home Assistant entity mappings",
+          "area_id": "Home Assistant area for the Hubitat room",
+          "mode_entity": "Home Assistant mode select entity"
+        }
+      },
+      "import_hubitat_review": {
+        "title": "Review replacement import",
+        "description": "Recognized source type: {source_kind}. Nothing has changed yet. Parser warnings ({warning_count}):\n{warnings}\n\nRetained but unmapped groups:\n{unmapped}\n\nBehavior disabled pending verification:\n{disabled}\n\nConfirming replaces this entry with only the normalized configuration; the export text and report are discarded.",
+        "data": {
+          "confirm_import": "I reviewed the warnings and want to replace this configuration"
+        }
+      },
+      "room": {
+        "title": "Room name and area",
+        "description": "Renaming the room also updates the config entry title.",
+        "data": {
+          "name": "Room name",
+          "area_id": "Home Assistant area",
+          "mode_entity": "Mode select entity"
+        },
+        "data_description": {
+          "area_id": "Optional. Clear this field to remove the area association.",
+          "mode_entity": "Optional input select or select used by guided Mode becomes values and mode-to-profile mappings."
+        }
+      },
+      "refresh_area": {
+        "title": "Refresh suggestions from the area",
+        "description": "Add newly discovered controlled devices, motion/contact/illuminance sensors, and buttons from the selected area. Existing selections, device rows, captured targets, profiles, and means are never removed or overwritten.",
+        "data": {
+          "confirm_refresh_area": "Add current area suggestions"
+        }
+      },
+      "devices": {
+        "title": "Controlled devices",
+        "description": "Choose lights, switches, input boolean toggle helpers, fans, covers, or buttons. Newly added devices capture their current state as the initial Activation target. Removing a device removes only its Room Lighting settings.",
+        "data": {
+          "controlled_entities": "Controlled devices"
+        }
+      },
+      "activation": {
+        "title": "Means to activate",
+        "description": "Any configured means can activate the room.",
+        "data": {
+          "motion_entities": "Motion sensors that activate",
+          "contact_entities": "Contacts that activate when opened",
+          "contact_close_entities": "Contacts that activate when closed (documented compatibility)",
+          "illuminance_entities": "Illuminance sensors",
+          "illuminance_below": "Activate below illuminance",
+          "illuminance_below_entity": "Variable activation illuminance threshold",
+          "switch_on_entities": "Switches that activate when turned on",
+          "switch_on_physical_only": "Use physical turn-on events only",
+          "switch_off_entities": "Switches that activate when turned off",
+          "switch_off_physical_only": "Use physical turn-off events only",
+          "button_entities": "Stateless button entities",
+          "button_triggers": "Button gesture triggers",
+          "toggle_entities": "Controls that toggle the room",
+          "toggle_triggers": "Button gestures that toggle the room",
+          "arrival_entities": "People or devices that activate on arrival",
+          "acceleration_entities": "Acceleration or vibration sensors",
+          "boolean_entities": "Input booleans that activate",
+          "mode_values": "Mode values that activate",
+          "time": "Time is clock time",
+          "time_event": "Time is event",
+          "sun_offset": "Time is sun offset",
+          "day_time": "Days of Week Schedule clock time",
+          "day_time_event": "Days of Week Schedule event",
+          "day_sun_offset": "Days of Week Schedule sun offset",
+          "weekdays": "Days of Week Schedule weekdays",
+          "lock_entities": "Locks that activate when unlocked",
+          "lock_locked_entities": "Locks that activate when locked (documented compatibility)",
+          "custom_triggers": "Additional activation triggers",
+          "do_not_activate": "Don't Activate"
+        },
+        "data_description": {
+          "motion_entities": "Activation occurs when any selected motion, occupancy, or presence sensor becomes active.",
+          "contact_entities": "Activation occurs when any selected contact opens.",
+          "contact_close_entities": "Compatibility with Hubitat's public documented feature surface: activate when a selected contact changes from open to closed. This direction is not attributed to the pinned v1.2.3 menu evidence.",
+          "illuminance_entities": "A reading from any selected sensor can activate the room when it is below the threshold.",
+          "illuminance_below": "Maximum illuminance reading that permits an illuminance activation.",
+          "illuminance_below_entity": "Optional sensor, input number, or number whose numeric state supplies the threshold at each report. The configured numeric threshold remains the fallback.",
+          "switch_on_entities": "Activation occurs when any selected switch, light, or input boolean turns on.",
+          "switch_on_physical_only": "Ignore turn-on events identified as automation-originated. Physical-origin detection is best effort and depends on context metadata supplied by the source integration.",
+          "switch_off_entities": "Activation occurs when any selected switch, light, or input boolean turns off.",
+          "switch_off_physical_only": "Ignore turn-off events identified as automation-originated. Physical-origin detection is best effort and depends on context metadata supplied by the source integration.",
+          "button_entities": "Use for button entities whose state changes on a press. Use gesture triggers below for device events such as held or double-pressed.",
+          "button_triggers": "Use Home Assistant's trigger editor for pressed, held, released, double-pressed, or device-specific button events.",
+          "toggle_entities": "Any state change toggles the room between its logical activated and off states.",
+          "toggle_triggers": "Use Home Assistant's trigger editor for pressed, held, double-pressed, or other device events that toggle the room with normal button semantics.",
+          "arrival_entities": "Activation occurs when any selected person or tracker arrives, or a selected presence sensor becomes active.",
+          "acceleration_entities": "Activation occurs when any selected binary sensor becomes active.",
+          "boolean_entities": "Activation occurs when any selected input boolean turns on.",
+          "mode_values": "Exact values of the mode select entity that should activate the room.",
+          "time": "Clock time used by the independent Time is activation means.",
+          "time_event": "Choose a fixed clock time, sunrise, or sunset for the independent Time is means.",
+          "sun_offset": "Seconds before or after the Time is sunrise or sunset event.",
+          "day_time": "Clock time used by the separate Days of Week Schedule activation means.",
+          "day_time_event": "Choose a fixed clock time, sunrise, or sunset for the Days of Week Schedule.",
+          "day_sun_offset": "Seconds before or after the Days of Week Schedule sunrise or sunset event.",
+          "weekdays": "Weekdays on which the Days of Week Schedule may activate. Choose at least one day to enable it.",
+          "lock_entities": "Activation occurs when any selected lock changes to unlocked.",
+          "lock_locked_entities": "Compatibility with Hubitat's public documented feature surface: activate when a selected lock changes from a known available state to locked. This direction is not attributed to the pinned v1.2.3 menu evidence.",
+          "custom_triggers": "Any trigger created here becomes another means to activate the room.",
+          "do_not_activate": "Disable configured automatic Activation means while retaining Turn Off behavior. The Test Activate action remains available for setup verification."
+        }
+      },
+      "activation_blockers": {
+        "title": "Limit activation under these conditions",
+        "description": "Any true row blocks Activation; rows are OR alternatives and never act as triggers.",
+        "data": {
+          "switch_on_entities": "Switch is on",
+          "switch_off_entities": "Switch is off",
+          "contact_entities": "Contact is open",
+          "contact_close_entities": "Contact is closed",
+          "illuminance_entities": "Illuminance sensors",
+          "illuminance_above": "Illuminance is above",
+          "illuminance_above_entity": "Variable illuminance limit",
+          "presence_entities": "No one is home among these presence entities",
+          "time_start": "Blocked interval start",
+          "time_end": "Blocked interval end",
+          "weekdays": "Blocked days of the week",
+          "mode_values": "Blocked mode values",
+          "manual_off": "Don't Activate after a manual Turn Off",
+          "custom_conditions": "Custom attribute or Home Assistant blockers"
+        }
+      },
+      "turn_off": {
+        "title": "Means to turn off",
+        "description": "Any configured means can turn the room off; Any and All sensor groups are independent.",
+        "data": {
+          "any_motion_entities": "Turn off when any motion sensor becomes inactive",
+          "all_motion_entities": "Turn off after all motion sensors stay inactive",
+          "motion_stay_seconds": "All-motion inactive stay duration",
+          "any_contact_entities": "Turn off when any contact closes",
+          "any_contact_open_entities": "Turn off when any contact opens (documented compatibility)",
+          "all_contact_entities": "Turn off after all contacts stay closed",
+          "contact_stay_seconds": "All-contact closed stay duration",
+          "illuminance_entities": "Illuminance sensors",
+          "illuminance_above": "Turn off above illuminance",
+          "illuminance_above_entity": "Variable turn-off illuminance threshold",
+          "switch_on_entities": "Switches that turn the room off when turned on",
+          "switch_on_physical_only": "Use physical turn-on events only",
+          "switch_off_entities": "Switches that turn the room off when turned off",
+          "switch_off_physical_only": "Use physical turn-off events only",
+          "button_entities": "Stateless button entities",
+          "button_triggers": "Button gesture triggers",
+          "departure_entities": "People or devices that must all be away",
+          "lock_locked_entities": "Turn off when any lock is locked (documented compatibility)",
+          "lock_unlocked_entities": "Turn off when any lock is unlocked (documented compatibility)",
+          "mode_values": "Mode values that turn off",
+          "time": "Time is clock time",
+          "time_event": "Time is event",
+          "sun_offset": "Time is sun offset",
+          "day_time": "Days of Week Schedule clock time",
+          "day_time_event": "Days of Week Schedule event",
+          "day_sun_offset": "Days of Week Schedule sun offset",
+          "weekdays": "Days of Week Schedule weekdays",
+          "elapsed_seconds": "Elapsed-time duration",
+          "elapsed_from": "Measure elapsed time from",
+          "elapsed_entity": "Entity-provided elapsed duration",
+          "elapsed_entity_unit": "Entity duration unit",
+          "custom_triggers": "Additional turn-off triggers",
+          "do_not_turn_off": "Don't Turn Off"
+        },
+        "data_description": {
+          "any_motion_entities": "Turn off immediately when any selected motion, occupancy, or presence sensor becomes inactive.",
+          "all_motion_entities": "Start the motion stay timer only when every selected sensor is inactive.",
+          "motion_stay_seconds": "How long all selected motion sensors must remain inactive before turning off.",
+          "any_contact_entities": "Turn off immediately when any selected contact closes.",
+          "any_contact_open_entities": "Compatibility with Hubitat's public documented feature surface: turn off immediately when a selected contact changes from closed to open. This direction is not attributed to the pinned v1.2.3 menu evidence.",
+          "all_contact_entities": "Start the contact stay timer only when every selected contact is closed.",
+          "contact_stay_seconds": "How long all selected contacts must remain closed before turning off.",
+          "illuminance_entities": "A reading from any selected sensor can turn the room off when it is above the threshold.",
+          "illuminance_above": "Minimum illuminance reading that causes an illuminance turn off.",
+          "illuminance_above_entity": "Optional sensor, input number, or number whose numeric state supplies the threshold at each report. The configured numeric threshold remains the fallback.",
+          "switch_on_entities": "Turn off when any selected switch, light, or input boolean turns on.",
+          "switch_on_physical_only": "Ignore turn-on events identified as automation-originated. Physical-origin detection is best effort and depends on context metadata supplied by the source integration.",
+          "switch_off_entities": "Turn off when any selected switch, light, or input boolean turns off.",
+          "switch_off_physical_only": "Ignore turn-off events identified as automation-originated. Physical-origin detection is best effort and depends on context metadata supplied by the source integration.",
+          "button_entities": "Use for button entities whose state changes on a press. Use gesture triggers below for device events such as held or double-pressed.",
+          "button_triggers": "Use Home Assistant's trigger editor for pressed, held, released, double-pressed, or device-specific button events.",
+          "departure_entities": "After a selected entity changes from present to absent, turn off only when every selected person or tracker is away and every selected presence sensor is inactive.",
+          "lock_locked_entities": "Compatibility with Hubitat's public documented feature surface: turn off when a selected lock changes from a known available state to locked. This direction is not attributed to the pinned v1.2.3 menu evidence.",
+          "lock_unlocked_entities": "Compatibility with Hubitat's public documented feature surface: turn off when a selected lock changes from a known available state to unlocked. This direction is not attributed to the pinned v1.2.3 menu evidence.",
+          "mode_values": "Exact values of the mode select entity that should turn the room off.",
+          "time": "Clock time used by the independent Time is turn-off means.",
+          "time_event": "Choose a fixed clock time, sunrise, or sunset for the independent Time is means.",
+          "sun_offset": "Seconds before or after the Time is sunrise or sunset event.",
+          "day_time": "Clock time used by the separate Days of Week Schedule turn-off means.",
+          "day_time_event": "Choose a fixed clock time, sunrise, or sunset for the Days of Week Schedule.",
+          "day_sun_offset": "Seconds before or after the Days of Week Schedule sunrise or sunset event.",
+          "weekdays": "Weekdays on which the Days of Week Schedule may turn the room off. Choose at least one day to enable it.",
+          "elapsed_seconds": "Turn off this many seconds after the first or most recent activation event. Set to zero to disable.",
+          "elapsed_from": "Choose whether later activation events restart the elapsed-time countdown.",
+          "elapsed_entity": "Optional sensor, number, or input number whose current value replaces Elapsed-time duration.",
+          "elapsed_entity_unit": "Interpret the entity's numeric state as seconds or minutes.",
+          "custom_triggers": "Any trigger created here becomes another means to turn the room off.",
+          "do_not_turn_off": "Disable configured automatic Turn Off means while retaining Activation behavior. The Test Turn Off action remains available for setup verification."
+        }
+      },
+      "off_blockers": {
+        "title": "Limit turning off under these conditions",
+        "description": "Any true row blocks Turn Off; rows are OR alternatives and never act as triggers.",
+        "data": {
+          "switch_on_entities": "Switch is on",
+          "switch_off_entities": "Switch is off",
+          "contact_entities": "Contact is open",
+          "contact_close_entities": "Contact is closed",
+          "motion_entities": "Motion is active",
+          "illuminance_entities": "Illuminance sensors",
+          "illuminance_below": "Illuminance is below",
+          "illuminance_below_entity": "Variable illuminance limit",
+          "presence_entities": "Someone is home among these presence entities",
+          "time_start": "Blocked interval start",
+          "time_end": "Blocked interval end",
+          "weekdays": "Blocked days of the week",
+          "mode_values": "Blocked mode values",
+          "preexisting_on": "Don't Turn Off when a controlled device was already on",
+          "stays_pending": "Don't Turn Off while a stays timer is pending",
+          "custom_conditions": "Custom attribute or Home Assistant blockers"
+        }
+      },
+      "behavior": {
+        "title": "Behavior and transitions",
+        "description": "Tune delays, fades, manual overrides, partial-state behavior, and room indicator logic.",
+        "data": {
+          "activation_delay": "Activation delay",
+          "off_delay": "Turn Off delay",
+          "fade_seconds": "Device fade duration",
+          "transition_seconds": "App-driven activation transition duration",
+          "transition_interval": "Stepped transition update interval",
+          "off_transition_seconds": "Preset Turn Off transition duration",
+          "off_transition_interval": "Turn Off transition update interval",
+          "off_transition_stop_entity": "Switch that stops a Turn Off transition",
+          "grace_seconds": "Preset Turn Off grace period",
+          "transition_mode": "Transition method",
+          "off_method": "Turn Off method",
+          "activate_even_if_partial": "Activate when logical Activation is partial",
+          "turn_off_even_if_partial": "Turn Off when logically off but devices may remain on",
+          "activate_only_triggering_switch": "Switch means controls only its triggering switch",
+          "force_all": "Always send commands to every device",
+          "manual_off_lockout": "Manual Turn Off locks out automatic Activation",
+          "manual_off_reset_on_profile_change": "Clear manual Turn Off lockout when the profile changes",
+          "manual_level_override": "Manual level changes block motion-based Turn Off",
+          "manual_level_physical_only": "Use physical level changes only",
+          "wait_for_both": "Wait for both motion and contact stays",
+          "block_while_stays_pending": "Block other Turn Off means while a stays timer is pending",
+          "preserve_preexisting_on": "Preserve devices that were already on",
+          "adjust_on_profile_change": "Apply profile targets while logically Activated",
+          "activator_ignore_activation_conditions": "Activator ignores Activation conditions",
+          "activator_ignore_off_conditions": "Activator ignores Turn Off conditions",
+          "activator_group_on": "Activator on sends plain on commands instead of applying the table",
+          "indicator": "Activated indicator rule",
+          "indicator_entities": "Entities used by the indicator",
+          "all_off_entities": "Entities that reconcile the room to logically off",
+          "use_transition_for_activation": "Use app-driven transition for activation",
+          "create_activator": "Create Activator entities",
+          "create_capture_device": "Create a capture button entity",
+          "activator_type": "Activator capability type",
+          "activator_name": "Activator name",
+          "zigbee_group_entity": "Activator group transport entity",
+          "zigbee_group_members": "Confirmed group member lights"
+        },
+        "data_description": {
+          "fade_seconds": "Transition duration sent directly to devices that support a native fade or transition.",
+          "use_transition_for_activation": "Gradually interpolate activation targets in Room Lighting instead of only sending each target once.",
+          "transition_seconds": "Total duration of the app-driven activation transition.",
+          "transition_interval": "Delay between app-driven updates when Transition method is stepped.",
+          "off_transition_seconds": "Total duration of the transition to the selected preset Turn Off table.",
+          "off_transition_interval": "Delay between app-driven updates while transitioning to preset Turn Off settings.",
+          "off_transition_stop_entity": "Optional switch or input boolean whose transition to on stops a running preset Turn Off transition at its current values.",
+          "grace_seconds": "How long to hold preset Turn Off values before the final hard off.",
+          "activate_even_if_partial": "While the room is logically Activated, allow another Activation when at least one configured Activation target is not set.",
+          "turn_off_even_if_partial": "Allow a Turn Off means to run while the room is logically off, including vacancy cleanup of devices that remain on.",
+          "manual_off_reset_on_profile_change": "Clear the manual-off latch whenever mode or time-period selection changes the active profile.",
+          "manual_level_override": "A qualifying manual level change prevents only motion-based Turn Off; other configured Turn Off means remain available.",
+          "manual_level_physical_only": "Only latch a manual level override when Home Assistant provides source context indicating a physical device change. Source detection is best-effort and depends on the device integration.",
+          "adjust_on_profile_change": "Apply the new profile targets only when the room is logically Activated. Changing profiles while logically off does not activate the room.",
+          "activator_group_on": "Make a plain Activator ON command send plain ON semantics instead of applying each captured Activation target. This is independent of whether group transport is configured.",
+          "create_activator": "Create optional Activator capability surfaces that activate, turn off, and report the configured indicator state for this room.",
+          "create_capture_device": "Create a button entity equivalent to Hubitat's Capture Device. Pressing it records current controlled-device values in the active Activation profile.",
+          "activator_type": "Choose the Activator capabilities. Bulb preserves the original full-color Home Assistant light. Full exposes separate light, shade, switch, and ordinary push-button entities because Home Assistant does not combine those domains into one multi-capability entity.",
+          "activator_name": "Optional name for the activator. When blank, the room name followed by Activator is used.",
+          "zigbee_group_entity": "Optional light or group entity used only for Activator ON, OFF, level, color, and Kelvin commands. Ordinary Room Lighting activation and turn-off means always use member commands. Eligible confirmed members receive one Home Assistant entity service call; other controlled devices receive individual calls.",
+          "zigbee_group_members": "Required when the group entity does not report its member entity IDs. Select the exact lights actually contained by the group. This is a user declaration, not verification of radio membership, multicast, acknowledgements, or retries.",
+          "indicator": "Controls the Activator surfaces' reported active state and is relevant only when Activator entities are created.",
+          "indicator_entities": "Entities evaluated by the selected activator indicator rule.",
+          "all_off_entities": "When all selected entities are available and off, clear the room's logical Activated state. This list is for state reconciliation, not Turn Off command targeting."
+        }
+      },
+      "advanced": {
+        "title": "Advanced Home Assistant rules",
+        "description": "Conditions are OR blockers: any true condition blocks its operation. Trigger fields add custom means or independently disable and re-enable Activation and Turn Off operations.",
+        "data": {
+          "activation_conditions": "Activation blockers (any true condition blocks)",
+          "off_conditions": "Turn Off blockers (any true condition blocks)",
+          "activation_triggers": "Additional Activation triggers",
+          "off_triggers": "Additional Turn Off triggers",
+          "disable_activation_triggers": "Triggers that disable Activation operations",
+          "enable_activation_triggers": "Triggers that re-enable Activation operations",
+          "disable_off_triggers": "Triggers that disable Turn Off operations",
+          "enable_off_triggers": "Triggers that re-enable Turn Off operations",
+          "capture_triggers": "Existing-device Capture triggers"
+        },
+        "data_description": {
+          "activation_conditions": "Each configured condition is an independent blocker. If any condition evaluates true, Activation is blocked.",
+          "off_conditions": "Each configured condition is an independent blocker. If any condition evaluates true, Turn Off is blocked.",
+          "disable_activation_triggers": "Any matching trigger sets only the Activation operation latch; it does not pause Turn Off or the whole app.",
+          "enable_activation_triggers": "Any matching trigger clears only the Activation operation latch; it does not re-enable Turn Off or clear App Pause.",
+          "disable_off_triggers": "Any matching trigger sets only the Turn Off operation latch; it does not pause Activation or the whole app.",
+          "enable_off_triggers": "Any matching trigger clears only the Turn Off operation latch; it does not re-enable Activation or clear App Pause."
+        }
+      },
+      "device": {
+        "title": "Choose a controlled device",
+        "description": "Choose the device whose Activation and Turn Off behavior you want to edit.",
+        "data": {
+          "entity_id": "Device"
+        }
+      },
+      "device_settings": {
+        "title": "Device behavior",
+        "description": "Edit {entity_id}. Act and Off include this device in the respective operation. Force sends a command even when its current state already appears correct.",
+        "data": {
+          "activate": "Act",
+          "turn_off": "Off",
+          "force": "Force",
+          "control_as": "Type",
+          "capture_current": "Capture the current state as the Activation target",
+          "target_state": "Activation target state",
+          "target_brightness_pct": "Activation brightness",
+          "target_brightness_pct_entity": "Activation brightness entity",
+          "target_color_temp_kelvin": "Activation color temperature",
+          "target_color_temp_kelvin_entity": "Activation color-temperature entity",
+          "target_rgb_color": "Activation RGB color",
+          "target_effect": "Activation effect",
+          "target_percentage": "Activation fan percentage",
+          "target_position": "Activation cover position",
+          "target_tilt_position": "Activation blind tilt",
+          "off_state": "Turn Off target state",
+          "off_position": "Turn Off cover position",
+          "off_brightness_pct": "Turn Off preset brightness",
+          "off_color_temp_kelvin": "Turn Off preset color temperature",
+          "off_rgb_color": "Turn Off preset RGB color",
+          "off_effect": "Turn Off preset effect",
+          "off_percentage": "Turn Off preset fan percentage",
+          "off_tilt_position": "Turn Off blind tilt"
+        },
+        "data_description": {
+          "control_as": "Choose the command capability to use. Shade supports open, close, and position targets; Blind also supports tilt targets.",
+          "target_brightness_pct": "Fixed fallback used if the optional brightness entity is missing, unavailable, non-numeric, or outside 0 to 100.",
+          "target_brightness_pct_entity": "Optional sensor, input_number, or number whose current state replaces the fixed Activation brightness when a command is built.",
+          "target_color_temp_kelvin": "Fixed fallback used if the optional color-temperature entity is missing, unavailable, non-numeric, or outside 1000 to 12000 K.",
+          "target_color_temp_kelvin_entity": "Optional sensor, input_number, or number whose current state replaces the fixed Activation color temperature when a command is built.",
+          "target_position": "Required when Activation target state is Position.",
+          "target_tilt_position": "Required when Activation target state is Blind tilt.",
+          "off_position": "Required when Turn Off target state is Position.",
+          "off_tilt_position": "Required when Turn Off target state is Blind tilt."
+        }
+      },
+      "device_probe": {
+        "title": "Test a controlled device",
+        "description": "Choose a device to issue the same observable setup check used by Hubitat Room Lighting. Stateful devices are restored afterward. The saved marker beside each row is ✓ when the expected report arrived or X when no matching report arrived.",
+        "data": {
+          "entity_id": "Device and saved report status"
+        }
+      },
+      "device_probe_result": {
+        "title": "Device report test result",
+        "description": "{entity_id}: {result}. {detail} Restoration: {restoration}. Report timeout window: {report_timeout}. Tested at {tested_at}. Submit to test another device."
+      },
+      "profile_device": {
+        "title": "Choose a profile device row",
+        "description": "Hubitat Room Lighting stores a separate Act, Off, Force, and target row for each lighting period.",
+        "data": {
+          "profile_key": "Profile",
+          "entity_id": "Device"
+        }
+      },
+      "profile_device_settings": {
+        "title": "Profile device behavior",
+        "description": "Edit {entity_id} for {profile}. These values override the base device row only in this profile.",
+        "data": {
+          "activate": "Act",
+          "turn_off": "Off",
+          "force": "Force",
+          "control_as": "Type",
+          "capture_current": "Capture the current state as the Activation target",
+          "target_state": "Activation target state",
+          "target_brightness_pct": "Activation brightness",
+          "target_brightness_pct_entity": "Activation brightness entity",
+          "target_color_temp_kelvin": "Activation color temperature",
+          "target_color_temp_kelvin_entity": "Activation color-temperature entity",
+          "target_rgb_color": "Activation RGB color",
+          "target_effect": "Activation effect",
+          "target_percentage": "Activation fan percentage",
+          "target_position": "Activation cover position",
+          "target_tilt_position": "Activation blind tilt",
+          "off_state": "Turn Off target state",
+          "off_position": "Turn Off cover position",
+          "off_brightness_pct": "Turn Off preset brightness",
+          "off_color_temp_kelvin": "Turn Off preset color temperature",
+          "off_rgb_color": "Turn Off preset RGB color",
+          "off_effect": "Turn Off preset effect",
+          "off_percentage": "Turn Off preset fan percentage",
+          "off_tilt_position": "Turn Off blind tilt"
+        },
+        "data_description": {
+          "control_as": "Choose the command capability to use. Shade supports open, close, and position targets; Blind also supports tilt targets.",
+          "target_brightness_pct": "Fixed fallback used if the optional brightness entity is missing, unavailable, non-numeric, or outside 0 to 100.",
+          "target_brightness_pct_entity": "Optional sensor, input_number, or number whose current state replaces the fixed Activation brightness when a command is built.",
+          "target_color_temp_kelvin": "Fixed fallback used if the optional color-temperature entity is missing, unavailable, non-numeric, or outside 1000 to 12000 K.",
+          "target_color_temp_kelvin_entity": "Optional sensor, input_number, or number whose current state replaces the fixed Activation color temperature when a command is built.",
+          "target_position": "Required when Activation target state is Position.",
+          "target_tilt_position": "Required when Activation target state is Blind tilt.",
+          "off_position": "Required when Turn Off target state is Position.",
+          "off_tilt_position": "Required when Turn Off target state is Blind tilt."
+        }
+      },
+      "profile_manage": {
+        "title": "Choose a profile",
+        "data": {
+          "profile_key": "Profile"
+        }
+      },
+      "profile_edit": {
+        "title": "Edit profile",
+        "description": "Rename {profile}, set its motion/contact stay durations, or delete it.",
+        "data": {
+          "profile_name": "Profile name",
+          "profile_motion_stay_seconds": "Motion inactive stay for this profile",
+          "profile_contact_stay_seconds": "Contact closed stay for this profile",
+          "delete_profile": "Delete this profile"
+        }
+      },
+      "capture_profile": {
+        "title": "Capture a named profile",
+        "description": "Capture every controlled device's current actionable state. A profile can be selected later by a mode mapping or time period.",
+        "data": {
+          "profile_name": "Profile name",
+          "replace_existing": "Replace a profile with the same normalized name"
+        }
+      },
+      "profile_capture": {
+        "title": "Capture into an existing profile",
+        "description": "Update only the selected Activation or preset Turn Off table with current values from available stateful controlled devices. Other profile fields and uncaptured values are preserved.",
+        "data": {
+          "profile_key": "Profile",
+          "profile_capture_table": "Table to capture"
+        },
+        "data_description": {
+          "profile_key": "The existing ordinary profile to update.",
+          "profile_capture_table": "Stateless button and input button entities are skipped. Missing, unknown, and unavailable device values are left unchanged."
+        }
+      },
+      "profiles": {
+        "title": "Profile selection rules",
+        "description": "Default uses base device targets. Mode maps a select entity's state to profiles. Period uses the latest matching fixed-clock, sunrise, or sunset start.",
+        "data": {
+          "profile_strategy": "Profile selection method",
+          "mode_entity": "Mode select entity",
+          "mode_profile_rows": "Mode-to-profile mappings"
+        }
+      },
+      "day_groups": {
+        "title": "Day groups",
+        "description": "Create reusable named sets of weekdays, then assign one or more sets to each time period.",
+        "menu_options": {
+          "day_group_add": "Add a day group",
+          "day_group_edit": "Edit a day group",
+          "day_group_delete": "Delete a day group"
+        }
+      },
+      "day_group_add": {
+        "title": "Add a day group",
+        "description": "A day group can be reused by any number of time periods in this room.",
+        "data": {
+          "day_group_name": "Day group name",
+          "day_group_weekdays": "Weekdays"
+        },
+        "data_description": {
+          "day_group_name": "The name shown when assigning groups to a time period.",
+          "day_group_weekdays": "Choose at least one weekday."
+        }
+      },
+      "day_group_edit": {
+        "title": "Choose a day group to edit",
+        "description": "Editing a shared group updates every period that references it.",
+        "data": {
+          "day_group_id": "Day group"
+        }
+      },
+      "day_group_edit_settings": {
+        "title": "Edit a day group",
+        "description": "The group's stable reference is retained when its display name changes.",
+        "data": {
+          "day_group_name": "Day group name",
+          "day_group_weekdays": "Weekdays"
+        },
+        "data_description": {
+          "day_group_name": "Rename the group without breaking period assignments.",
+          "day_group_weekdays": "Changes apply to every period assigned to this group."
+        }
+      },
+      "day_group_delete": {
+        "title": "Delete a day group",
+        "description": "A group cannot be deleted until it is removed from every time period.",
+        "data": {
+          "day_group_id": "Day group"
+        }
+      },
+      "periods": {
+        "title": "Time periods",
+        "description": "Add, edit, or delete fixed-clock or solar profile starts. The latest matching start remains active until another matching period begins.",
+        "menu_options": {
+          "period_add": "Add a time period",
+          "period_edit": "Edit a time period",
+          "period_delete": "Delete a time period"
+        }
+      },
+      "period_add": {
+        "title": "Add a time period",
+        "description": "At the selected clock or solar event on these weekdays, Room Lighting begins using the chosen profile.",
+        "data": {
+          "period_name": "Period name",
+          "period_start_event": "Start basis",
+          "period_start": "Start time",
+          "period_start_offset_seconds": "Signed start offset",
+          "period_day_groups": "Day groups",
+          "period_weekdays": "Weekdays",
+          "period_profile": "Profile"
+        },
+        "data_description": {
+          "period_name": "Optional display name used when choosing a period to edit or delete.",
+          "period_start_event": "Use the fixed local clock, sunrise, or sunset. Existing periods default to fixed local clock.",
+          "period_start": "Daily local time used for a fixed-clock start. The stored start key is retained for backward compatibility when a solar basis is selected.",
+          "period_start_offset_seconds": "Signed seconds added to the selected clock or solar event; negative values start earlier and positive values start later.",
+          "period_day_groups": "Choose one or more reusable day groups. Their weekdays are combined.",
+          "period_weekdays": "Optional inline weekdays for older configurations or one-off additions. These are combined with selected day groups.",
+          "period_profile": "Captured profile used from this start until a later matching period begins."
+        }
+      },
+      "period_delete": {
+        "title": "Delete a time period",
+        "description": "This removes only the period rule; its captured profile remains available.",
+        "data": {
+          "period_index": "Time period"
+        }
+      },
+      "period_edit": {
+        "title": "Choose a time period to edit",
+        "description": "Choose an existing fixed-clock or solar profile start.",
+        "data": {
+          "period_index": "Time period"
+        }
+      },
+      "period_edit_settings": {
+        "title": "Edit a time period",
+        "description": "Change the period's name, start basis, signed offset, days, or captured profile.",
+        "data": {
+          "period_name": "Period name",
+          "period_start_event": "Start basis",
+          "period_start": "Start time",
+          "period_start_offset_seconds": "Signed start offset",
+          "period_day_groups": "Day groups",
+          "period_weekdays": "Weekdays",
+          "period_profile": "Profile"
+        },
+        "data_description": {
+          "period_name": "Optional display name used when choosing a period to edit or delete.",
+          "period_start_event": "Use the fixed local clock, sunrise, or sunset. Existing periods default to fixed local clock.",
+          "period_start": "Daily local time used for a fixed-clock start. The stored start key is retained for backward compatibility when a solar basis is selected.",
+          "period_start_offset_seconds": "Signed seconds added to the selected clock or solar event; negative values start earlier and positive values start later.",
+          "period_day_groups": "Choose one or more reusable day groups. Their weekdays are combined.",
+          "period_weekdays": "Optional inline weekdays for older configurations or one-off additions. These are combined with selected day groups.",
+          "period_profile": "Captured profile used from this start until a later matching period begins."
+        }
+      },
+      "scene_transition": {
+        "title": "Create Transition",
+        "description": "Interpolate from the separately captured Transition Source table T to the normal Activation settings selected at run time. This app-driven transition is separate from Device Fade Time and normal activation transitions.",
+        "data": {
+          "enabled": "Enable Create Transition",
+          "duration": "Transition duration",
+          "interval": "Update interval",
+          "stop_entity": "Stop switch or toggle helper"
+        },
+        "data_description": {
+          "enabled": "Run the captured-source-to-normal-target transition when Room Lighting receives an Activation event. Capture Transition Source (T) first.",
+          "duration": "Total transition duration in seconds; must be greater than zero when enabled.",
+          "interval": "Seconds between interpolation updates; must be greater than zero when enabled.",
+          "stop_entity": "Optional switch or input boolean whose transition to on stops a running transition."
+        }
+      },
+      "capture_transition_source": {
+        "title": "Capture Transition Source (T)",
+        "description": "Replace the reserved Create Transition source table with current values from available stateful controlled devices. This does not alter ordinary profiles or enable Create Transition.",
+        "data": {
+          "confirm_transition_source_capture": "Replace Transition Source (T) with current device values"
+        },
+        "data_description": {
+          "confirm_transition_source_capture": "Stateless buttons and missing, unknown, or unavailable devices are skipped. At least one device must be available."
+        }
+      }
+    },
+    "error": {
+      "no_devices": "Select at least one controlled device.",
+      "no_current_state": "Home Assistant does not currently have a state for this device. Enter the target manually or try again after the device is available.",
+      "dynamic_target_fallback_required": "Enter a fixed value to use whenever the selected target entity cannot supply a valid number.",
+      "invalid_profile_name": "Enter a profile name containing at least one letter or number.",
+      "reserved_profile": "Default and hubitat_transition_source are reserved profile names.",
+      "profile_exists": "A profile with this normalized name already exists. Enable replacement to capture it again.",
+      "invalid_capture_profile": "Choose an existing ordinary profile.",
+      "invalid_profile_capture_table": "Choose the Activation or preset Turn Off capture table.",
+      "no_available_capture_devices": "No available stateful controlled devices could be captured. Stateless buttons and missing, unknown, or unavailable devices are skipped.",
+      "invalid_mode_profile": "Choose only ordinary profiles for mode mappings.",
+      "mode_entity_required": "Choose a mode select entity when using mode-based profile selection.",
+      "mode_entity_in_use": "Remove mode-based Activation, Turn Off, and blocker values before clearing the mode select entity.",
+      "illuminance_threshold_required": "Enter a fixed illuminance threshold or choose an entity that supplies it.",
+      "time_range_pair_required": "Enter both the start and end of the blocked time range.",
+      "blocker_mode_entity_required": "Choose a mode select entity in Room name and area before adding blocked modes.",
+      "means_mode_entity_required": "Choose a mode select entity before adding mode-based Activation or Turn Off values.",
+      "shade_tilt_not_supported": "Shade type cannot use a blind-tilt target. Choose Automatic or Blind, or use an open, closed, or position target.",
+      "cover_position_required": "Enter a cover position from 0 to 100 for a Position target.",
+      "cover_tilt_required": "Enter a blind tilt position from 0 to 100 for a Blind tilt target.",
+      "cannot_delete_default": "The Default profile cannot be deleted.",
+      "activation_reenable_required": "Add at least one trigger that re-enables Activation operations whenever a disable-Activation trigger is configured.",
+      "off_reenable_required": "Add at least one trigger that re-enables Turn Off operations whenever a disable-Turn Off trigger is configured.",
+      "invalid_period_start": "Enter a valid local time.",
+      "invalid_period_start_event": "Choose fixed clock, sunrise, or sunset.",
+      "invalid_period_start_offset": "Enter a signed whole-second offset from -86400 through 86400.",
+      "period_weekdays_required": "Choose at least one day group or inline weekday.",
+      "invalid_period_weekdays": "Choose only valid weekdays.",
+      "invalid_period_day_groups": "Choose only day groups that still exist.",
+      "empty_period_day_groups": "The selected day groups do not contain any weekdays.",
+      "invalid_period_profile": "Choose a captured profile that still exists.",
+      "period_schedule_conflict": "Another period starts at this time on at least one selected weekday.",
+      "invalid_period_selection": "Choose a time period that still exists.",
+      "invalid_day_group_name": "Enter a day group name containing at least one letter or number.",
+      "day_group_weekdays_required": "Choose at least one weekday.",
+      "invalid_day_group_weekdays": "Choose only valid weekdays.",
+      "day_group_exists": "A day group with this normalized name already exists.",
+      "invalid_day_group_selection": "Choose a day group that still exists.",
+      "day_group_in_use": "Remove this day group from every time period before deleting it.",
+      "day_group_period_conflict": "This change would make two periods start at the same time on the same weekday.",
+      "transition_source_required": "Capture Transition Source (T) before enabling Create Transition.",
+      "transition_source_confirmation_required": "Confirm replacement of the reserved Transition Source (T) table.",
+      "transition_duration_positive": "Enter a transition duration greater than zero.",
+      "transition_interval_positive": "Enter an update interval greater than zero.",
+      "invalid_hubitat_export": "The pasted value is not a valid, supported Hubitat export JSON document. No source text was retained.",
+      "invalid_hubitat_app": "Choose a child app contained in this export.",
+      "unsupported_hubitat_app": "This child is not Room Lighting, Motion Lighting, Mode Lighting, Group-2.1, Scene-1.2, or Scene Transition.",
+      "invalid_device_mapping": "Use each listed Hubitat device exactly once and do not add unknown device IDs.",
+      "incomplete_device_mapping": "Map every referenced Hubitat device exactly once.",
+      "invalid_entity_mapping": "Every mapping must use a valid Home Assistant entity ID.",
+      "unsupported_entity_mapping": "Map Hubitat devices only to supported controlled entities.",
+      "unknown_entity_mapping": "Choose Home Assistant entities that currently exist.",
+      "duplicate_entity_mapping": "Map each Hubitat device to a different Home Assistant entity.",
+      "invalid_area_mapping": "Choose an area that currently exists in Home Assistant.",
+      "invalid_mode_mapping": "Choose an input_select or select entity for the mode mapping.",
+      "unknown_mode_mapping": "Choose a mode select entity that currently exists in Home Assistant.",
+      "import_confirmation_required": "Review the warnings and explicitly enable confirmation before replacing this entry.",
+      "area_refresh_confirmation_required": "Confirm the additive area refresh before applying it."
+    },
+    "abort": {
+      "no_devices": "This room has no controlled devices to edit.",
+      "unknown_device": "The selected device is no longer controlled by this room.",
+      "not_loaded": "This Room Lighting entry is not currently loaded, so its devices cannot be tested.",
+      "unknown_profile": "The selected profile no longer exists.",
+      "unknown_profile_device": "The selected profile or device no longer exists.",
+      "no_profiles": "This room has no ordinary profiles available to capture.",
+      "no_periods": "This room has no time periods to edit or delete.",
+      "unknown_period": "The selected time period no longer exists.",
+      "no_day_groups": "This room has no day groups to edit or delete.",
+      "unknown_day_group": "The selected day group no longer exists.",
+      "no_area_selected": "Choose at least one Home Assistant area before refreshing suggestions.",
+      "import_not_parsed": "The transient Hubitat export is no longer available. Start the import again.",
+      "import_not_mapped": "The transient Hubitat import mapping is no longer available. Start the import again."
+    }
+  },
+  "selector": {
+    "elapsed_from": {
+      "options": {
+        "first": "First Activation event",
+        "last": "Most recent Activation event"
+      }
+    },
+    "transition_mode": {
+      "options": {
+        "native": "Native device transition",
+        "stepped": "Room Lighting stepped transition"
+      }
+    },
+    "off_method": {
+      "options": {
+        "off": "Turn devices off",
+        "restore": "Restore pre-Activation states",
+        "preset": "Apply profile Turn Off targets"
+      }
+    },
+    "activator_type": {
+      "options": {
+        "switch": "Switch",
+        "dimmer": "Dimmer light",
+        "bulb": "Color bulb light (legacy default)",
+        "full": "Full Activator (separate Home Assistant entities)",
+        "shade": "Shade"
+      }
+    },
+    "indicator": {
+      "options": {
+        "last_command": "Last command sent to the activator",
+        "all_on": "All indicator entities are on",
+        "any_on": "Any indicator entity is on",
+        "all_set": "All controlled devices match their targets"
+      }
+    },
+    "profile_strategy": {
+      "options": {
+        "default": "Default targets",
+        "mode": "Home Assistant mode entity",
+        "period": "Time periods"
+      }
+    },
+    "profile_capture_table": {
+      "options": {
+        "activation": "Activation table",
+        "preset_off": "Preset Turn Off table"
+      }
+    },
+    "target_state": {
+      "options": {
+        "on": "On",
+        "off": "Off",
+        "open": "Open",
+        "closed": "Closed",
+        "position": "Position",
+        "tilt": "Blind tilt",
+        "press": "Press",
+        "ignore": "Ignore"
+      }
+    },
+    "control_as": {
+      "options": {
+        "auto": "Automatic",
+        "switch": "Switch",
+        "dimmer": "Dimmer",
+        "color_temp": "Color temperature",
+        "rgb": "RGB color",
+        "shade": "Shade position",
+        "blind": "Blind position and tilt",
+        "button": "Button",
+        "speed": "Fan speed"
+      }
+    },
+    "weekdays": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
+    },
+    "time_event": {
+      "options": {
+        "time": "Clock time",
+        "sunrise": "Sunrise",
+        "sunset": "Sunset"
+      }
+    },
+    "elapsed_unit": {
+      "options": {
+        "seconds": "Seconds",
+        "minutes": "Minutes"
+      }
+    },
+    "mode_profile_row": {
+      "fields": {
+        "mode": {
+          "name": "Mode value",
+          "description": "Exact state of the selected mode entity."
+        },
+        "profile": {
+          "name": "Profile",
+          "description": "Captured profile selected for this mode value."
+        }
+      }
+    },
+    "hubitat_device_mapping_row": {
+      "fields": {
+        "hubitat_device_id": {
+          "name": "Hubitat device",
+          "description": "Stable numeric ID from the selected Hubitat child app."
+        },
+        "entity_id": {
+          "name": "Home Assistant entity",
+          "description": "Existing entity representing the same physical or virtual device."
+        }
+      }
+    }
+  },
+  "entity": {
+    "switch": {
+      "automatic_activation": {
+        "name": "Room Lighting enabled"
+      },
+      "activator_switch": {
+        "name": "Activator switch"
+      }
+    },
+    "button": {
+      "test_activate": {
+        "name": "Test Activate"
+      },
+      "test_turn_off": {
+        "name": "Test Turn Off"
+      },
+      "update": {
+        "name": "Update"
+      },
+      "capture": {
+        "name": "Capture"
+      },
+      "stop_transition": {
+        "name": "Stop Transition"
+      },
+      "activator_push": {
+        "name": "Activator push"
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "activated": "Activated",
+          "off": "Off",
+          "paused": "Paused"
+        }
+      }
+    },
+    "light": {
+      "activator": {
+        "name": "Activator"
+      }
+    },
+    "cover": {
+      "activator_shade": {
+        "name": "Activator shade"
+      }
+    }
+  },
+  "services": {
+    "activate": {
+      "name": "Activate",
+      "description": "Activate a room using its normal App Pause, Activation operation latch, OR-blocker, and already-Activated rules.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Room",
+          "description": "Room Lighting entry to activate."
+        },
+        "force": {
+          "name": "Force",
+          "description": "Bypass room restrictions and current-state optimization."
+        },
+        "transition": {
+          "name": "Transition",
+          "description": "Override the configured transition duration for this call."
+        }
+      }
+    },
+    "turn_off": {
+      "name": "Turn off",
+      "description": "Turn off a room using its configured method and normal App Pause, Turn Off operation latch, OR-blocker, and logical-state rules.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Room",
+          "description": "Room Lighting entry to turn off."
+        },
+        "force": {
+          "name": "Force",
+          "description": "Bypass room restrictions and current-state optimization."
+        },
+        "transition": {
+          "name": "Transition",
+          "description": "Override the configured Turn Off transition for this call."
+        }
+      }
+    },
+    "toggle": {
+      "name": "Toggle",
+      "description": "Activate or turn off based on the room's logical Activated state.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Room",
+          "description": "Room Lighting entry to toggle."
+        },
+        "force": {
+          "name": "Force",
+          "description": "Bypass room restrictions and current-state optimization."
+        }
+      }
+    },
+    "test_activate": {
+      "name": "Test Activate",
+      "description": "Run Hubitat-style Test Activate while bypassing App Pause, the Activation operation latch, blockers, Don't Activate, and current logical state.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Room",
+          "description": "Room Lighting entry to test."
+        },
+        "transition": {
+          "name": "Transition",
+          "description": "Override the configured transition for this test."
+        }
+      }
+    },
+    "test_turn_off": {
+      "name": "Test Turn off",
+      "description": "Run Hubitat-style Test Turn Off while bypassing App Pause, the Turn Off operation latch, blockers, Don't Turn Off, and current logical state.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Room",
+          "description": "Room Lighting entry to test."
+        },
+        "transition": {
+          "name": "Transition",
+          "description": "Override the configured Turn Off transition for this test."
+        }
+      }
+    },
+    "enable": {
+      "name": "Resume Room Lighting",
+      "description": "Clear App Pause for both Activation and Turn Off. Independent operation latches are unchanged.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Room",
+          "description": "Room Lighting entry to resume."
+        }
+      }
+    },
+    "disable": {
+      "name": "Pause Room Lighting",
+      "description": "Apply App Pause to both Activation and Turn Off. Independent operation latches are unchanged.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Room",
+          "description": "Room Lighting entry to pause."
+        }
+      }
+    },
+    "evaluate": {
+      "name": "Re-evaluate",
+      "description": "Re-evaluate profile selection, stays timers, indicator, and all-off state.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Room",
+          "description": "Room Lighting entry to re-evaluate."
+        }
+      }
+    },
+    "capture": {
+      "name": "Capture",
+      "description": "Capture current controlled-device values into an activation or preset turn-off profile table.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Room",
+          "description": "Room Lighting entry whose controlled devices should be captured."
+        },
+        "profile": {
+          "name": "Profile",
+          "description": "Profile key to capture. When omitted, the active profile is used."
+        },
+        "capture_off": {
+          "name": "Capture turn-off settings",
+          "description": "Capture into the preset turn-off table instead of the activation table."
+        }
+      }
+    },
+    "stop_transition": {
+      "name": "Stop transition",
+      "description": "Stop a running app-driven transition at its current values.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Room",
+          "description": "Room Lighting entry whose running transition should stop."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_config_entry": {
+      "message": "No Room Lighting config entry exists with ID {config_entry_id}."
+    },
+    "config_entry_not_loaded": {
+      "message": "The Room Lighting entry {name} is not loaded."
+    }
+  }
+}
