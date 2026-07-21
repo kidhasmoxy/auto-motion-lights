@@ -62,8 +62,8 @@ on the homeowner being present.
 
 ## Requirements
 
-- Home Assistant 2026.7.0 or newer (the automated HA-aware suite currently runs
-  against 2026.7.2)
+- Home Assistant 2026.6.4 or newer (the automated HA-aware suite is pinned to and
+  runs against 2026.6.4)
 - A supported Home Assistant installation that permits custom integrations
 - Existing Home Assistant entities for the lights, switches, sensors, covers, fans,
   buttons, and other devices a room should observe or control

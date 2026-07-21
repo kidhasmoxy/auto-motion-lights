@@ -440,7 +440,7 @@ class _KeywordOnlyChecker:
         self.variables: list[dict[str, Any] | None] = []
 
     def async_check(self, *, variables: dict[str, Any] | None = None) -> bool:
-        """Require the keyword-only variables API used by HA 2026.7."""
+        """Require the keyword-only variables API available in HA 2026.6.4."""
         self.variables.append(variables)
         return self.result
 

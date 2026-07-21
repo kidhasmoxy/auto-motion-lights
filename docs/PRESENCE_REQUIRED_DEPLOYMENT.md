@@ -6,7 +6,7 @@ is present and can observe the house.
 
 ## 1. Preflight without changing runtime state
 
-1. Confirm Home Assistant is at least `2026.7.0` and record its exact version.
+1. Confirm Home Assistant is at least `2026.6.4` and record its exact version.
 2. Download a fresh Home Assistant backup and verify that it is listed as usable.
 3. Record the current `custom_components` contents and confirm whether an older
    `room_lighting` directory exists.
