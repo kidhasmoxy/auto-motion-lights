@@ -18,7 +18,9 @@ from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
+    ConfigSubentryFlow,
     OptionsFlowWithReload,
+    SubentryFlowResult,
 )
 from homeassistant.core import callback, valid_entity_id
 from homeassistant.helpers import (
@@ -46,6 +48,7 @@ from .hubitat_import import (
     normalize_hubitat_lighting_export,
     parse_hubitat_export,
 )
+from .manager import room_config_from_subentry, room_subentry_data
 from .model import (
     DEFAULT_CONFIG,
     capture_target,
@@ -1836,47 +1839,66 @@ class _HubitatImportFlowMixin:
 
 
 class RoomLightingConfigFlow(_HubitatImportFlowMixin, ConfigFlow, domain=const.DOMAIN):
-    """Create one Room Lighting config entry per room."""
+    """Create the singleton Room Lighting application workspace."""
 
-    VERSION = 1
-    MINOR_VERSION = 2
+    VERSION = const.CONFIG_ENTRY_VERSION
+    MINOR_VERSION = const.CONFIG_ENTRY_MINOR_VERSION
 
     def __init__(self) -> None:
         self._config = normalize_config(None)
         self._init_hubitat_import()
+        # Legacy import steps remain callable for in-progress upgrade flows,
+        # but the supported user flow is intentionally only this workspace.
 
     async def async_step_user(
-        self, _user_input: dict[str, Any] | None = None
+        self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        return self.async_show_menu(
-            step_id="user", menu_options=["manual", "import_hubitat"]
+        """Create the application root without asking for room settings."""
+        if getattr(self, "handler", None) is not None and self._async_current_entries():
+            return self.async_abort(reason="already_configured")
+        if getattr(self, "handler", None) is not None:
+            await self.async_set_unique_id(const.ROOT_UNIQUE_ID)
+            self._abort_if_unique_id_configured()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            if user_input.get("create_workspace") is not True:
+                errors["base"] = "workspace_confirmation_required"
+            else:
+                return self.async_create_entry(
+                    title=const.NAME,
+                    data={
+                        const.CONF_ENTRY_KIND: const.CONFIG_ENTRY_KIND_ROOT,
+                        const.CONF_GLOBAL_SETTINGS: {},
+                    },
+                    options={},
+                )
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema(
+                {vol.Required("create_workspace", default=True): _boolean()}
+            ),
+            errors=errors,
         )
+
+    @classmethod
+    @callback
+    def async_get_supported_subentry_types(
+        cls, _config_entry: ConfigEntry
+    ) -> dict[str, type[ConfigSubentryFlow]]:
+        """Expose supported room subentries to Home Assistant."""
+        return {const.SUBENTRY_TYPE_ROOM: RoomSubentryFlowHandler}
 
     async def async_step_manual(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Create an inert room shell for the sidebar workspace."""
-        if user_input is not None:
-            self._config.update(_json_safe(user_input))
-            config = normalize_config(self._config)
-            return self.async_create_entry(
-                title=config[const.CONF_NAME], data={}, options=config
-            )
-        return self.async_show_form(
-            step_id="manual", data_schema=_room_schema(self._config)
-        )
+        """Redirect stale in-progress flows to the workspace confirmation."""
+        return await self.async_step_user(user_input)
 
     async def async_step_panel(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Create a safe room shell from the integration-owned sidebar panel."""
-        if not isinstance(user_input, Mapping):
-            return self.async_abort(reason="invalid_panel_request")
-        name = str(user_input.get(const.CONF_NAME, "")).strip()
-        if not name:
-            return self.async_abort(reason="invalid_panel_request")
-        config = normalize_config({const.CONF_NAME: name})
-        return self.async_create_entry(title=name, data={}, options=config)
+        """Reject the obsolete room-config-entry panel source."""
+        return self.async_abort(reason="panel_uses_subentries")
 
     def _finish_hubitat_import(self, config: dict[str, Any]) -> ConfigFlowResult:
         return self.async_create_entry(
@@ -2047,12 +2069,82 @@ class RoomLightingConfigFlow(_HubitatImportFlowMixin, ConfigFlow, domain=const.D
             errors=errors,
         )
 
-    @staticmethod
-    @callback
-    def async_get_options_flow(
-        _config_entry: ConfigEntry,
-    ) -> RoomLightingOptionsFlow:
-        return RoomLightingOptionsFlow()
+    # The old options-flow implementation remains below as executable migration
+    # reference, but it is deliberately not registered. All room settings are
+    # edited atomically in the sidebar workspace.
+
+
+class RoomSubentryFlowHandler(ConfigSubentryFlow):
+    """Create or minimally reconfigure an inert room subentry."""
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Add a room; full configuration continues in the sidebar."""
+        if user_input is not None:
+            name = str(user_input.get(const.CONF_NAME, "")).strip()
+            if name:
+                room_id = uuid4().hex
+                config = normalize_config(
+                    {
+                        const.CONF_NAME: name,
+                        const.CONF_AREA_ID: user_input.get(const.CONF_AREA_ID),
+                    }
+                )
+                return self.async_create_entry(
+                    title=name,
+                    unique_id=room_id,
+                    data=room_subentry_data(room_id, config),
+                )
+        return self.async_show_form(
+            step_id="user",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(const.CONF_NAME): selector.TextSelector(),
+                    vol.Optional(const.CONF_AREA_ID): selector.AreaSelector(
+                        selector.AreaSelectorConfig(multiple=True)
+                    ),
+                }
+            ),
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Update room identity fields without exposing the old options maze."""
+        entry = self._get_entry()
+        subentry = self._get_reconfigure_subentry()
+        config = room_config_from_subentry(subentry)
+        if user_input is not None:
+            name = str(user_input.get(const.CONF_NAME, "")).strip()
+            if name:
+                config[const.CONF_NAME] = name
+                config[const.CONF_AREA_ID] = user_input.get(const.CONF_AREA_ID)
+                return self.async_update_reload_and_abort(
+                    entry,
+                    subentry,
+                    title=name,
+                    data=room_subentry_data(
+                        str(subentry.unique_id or subentry.subentry_id), config
+                    ),
+                )
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                vol.Schema(
+                    {
+                        vol.Required(const.CONF_NAME): selector.TextSelector(),
+                        vol.Optional(const.CONF_AREA_ID): selector.AreaSelector(
+                            selector.AreaSelectorConfig(multiple=True)
+                        ),
+                    }
+                ),
+                {
+                    const.CONF_NAME: config[const.CONF_NAME],
+                    const.CONF_AREA_ID: config.get(const.CONF_AREA_ID),
+                },
+            ),
+        )
 
 
 class RoomLightingOptionsFlow(_HubitatImportFlowMixin, OptionsFlowWithReload):

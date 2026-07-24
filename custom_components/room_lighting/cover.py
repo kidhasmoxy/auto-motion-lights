@@ -19,6 +19,7 @@ from .activator import activator_has_surface, activator_surface_name
 from .const import CONF_CREATE_ACTIVATOR
 from .controller import RoomLightingController, RoomLightingRuntime
 from .entity import activator_device_info
+from .manager import RoomLightingManager, RoomRuntime
 
 
 async def async_setup_entry(
@@ -27,11 +28,22 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up a shade Activator surface when selected."""
-    runtime: RoomLightingRuntime = entry.runtime_data
-    if runtime.controller.config["behavior"].get(
+    runtime = entry.runtime_data
+    if isinstance(runtime, RoomLightingManager):
+        for room in runtime.rooms.values():
+            if room.controller.config["behavior"].get(
+                CONF_CREATE_ACTIVATOR, False
+            ) and activator_has_surface(room.controller, "cover"):
+                async_add_entities(
+                    [RoomActivatorCover(room, room.controller)],
+                    config_subentry_id=room.subentry_id,
+                )
+        return
+    legacy: RoomLightingRuntime = runtime
+    if legacy.controller.config["behavior"].get(
         CONF_CREATE_ACTIVATOR, False
-    ) and activator_has_surface(runtime.controller, "cover"):
-        async_add_entities([RoomActivatorCover(entry, runtime.controller)])
+    ) and activator_has_surface(legacy.controller, "cover"):
+        async_add_entities([RoomActivatorCover(entry, legacy.controller)])
 
 
 class RoomActivatorCover(CoverEntity):
@@ -49,7 +61,9 @@ class RoomActivatorCover(CoverEntity):
         | CoverEntityFeature.SET_TILT_POSITION
     )
 
-    def __init__(self, entry: ConfigEntry, controller: RoomLightingController) -> None:
+    def __init__(
+        self, entry: ConfigEntry | RoomRuntime, controller: RoomLightingController
+    ) -> None:
         """Initialize the Activator shade surface."""
         self.controller = controller
         self._attr_unique_id = f"{entry.entry_id}_activator_shade"

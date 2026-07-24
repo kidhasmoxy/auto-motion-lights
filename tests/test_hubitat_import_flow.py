@@ -13,6 +13,7 @@ from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.room_lighting import const
 from custom_components.room_lighting.config_flow import (
     RoomLightingConfigFlow,
     RoomLightingOptionsFlow,
@@ -91,19 +92,19 @@ def _room_export(*, include_mode: bool = False) -> dict[str, object]:
 
 
 @pytest.mark.asyncio
-async def test_creation_starts_with_manual_or_import_menu(
+async def test_creation_starts_with_workspace_only_form(
     hass: HomeAssistant,
 ) -> None:
     flow = RoomLightingConfigFlow()
     flow.hass = hass
 
-    menu = await flow.async_step_user()
-    manual = await flow.async_step_manual()
+    form = await flow.async_step_user()
+    result = await flow.async_step_user({"create_workspace": True})
 
-    assert menu["type"] is FlowResultType.MENU
-    assert menu["menu_options"] == ["manual", "import_hubitat"]
-    assert manual["type"] is FlowResultType.FORM
-    assert manual["step_id"] == "manual"
+    assert form["type"] is FlowResultType.FORM
+    assert form["step_id"] == "user"
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][const.CONF_ENTRY_KIND] == const.CONFIG_ENTRY_KIND_ROOT
 
 
 @pytest.mark.asyncio

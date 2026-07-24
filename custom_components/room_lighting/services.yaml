@@ -2,12 +2,11 @@ activate:
   name: Activate
   description: Activate a room using its normal App Pause, Activation operation latch, OR-blocker, and already-Activated rules.
   fields:
-    config_entry_id:
+    room_id:
       name: Room
       required: true
       selector:
-        config_entry:
-          integration: room_lighting
+        text:
     force:
       name: Force
       description: Bypass room-level restrictions and the already-active optimization.
@@ -29,12 +28,11 @@ turn_off:
   name: Turn off
   description: Turn off a room using its configured method and normal App Pause, Turn Off operation latch, OR-blocker, and logical-state rules.
   fields:
-    config_entry_id:
+    room_id:
       name: Room
       required: true
       selector:
-        config_entry:
-          integration: room_lighting
+        text:
     force:
       name: Force
       default: false
@@ -54,12 +52,11 @@ toggle:
   name: Toggle
   description: Activate or turn off based on the room's logical Activated state.
   fields:
-    config_entry_id:
+    room_id:
       name: Room
       required: true
       selector:
-        config_entry:
-          integration: room_lighting
+        text:
     force:
       name: Force
       default: false
@@ -70,12 +67,11 @@ test_activate:
   name: Test Activate
   description: Run Hubitat-style Test Activate while bypassing App Pause, the Activation operation latch, blockers, Don't Activate, and current logical state.
   fields:
-    config_entry_id:
+    room_id:
       name: Room
       required: true
       selector:
-        config_entry:
-          integration: room_lighting
+        text:
     transition:
       name: Transition
       selector:
@@ -90,12 +86,11 @@ test_turn_off:
   name: Test Turn off
   description: Run Hubitat-style Test Turn Off while bypassing App Pause, the Turn Off operation latch, blockers, Don't Turn Off, and current logical state.
   fields:
-    config_entry_id:
+    room_id:
       name: Room
       required: true
       selector:
-        config_entry:
-          integration: room_lighting
+        text:
     transition:
       name: Transition
       selector:
@@ -110,45 +105,41 @@ enable:
   name: Resume Room Lighting
   description: Clear App Pause for both Activation and Turn Off. Independent operation latches are unchanged.
   fields:
-    config_entry_id:
+    room_id:
       name: Room
       required: true
       selector:
-        config_entry:
-          integration: room_lighting
+        text:
 
 disable:
   name: Pause Room Lighting
   description: Apply App Pause to both Activation and Turn Off. Independent operation latches are unchanged.
   fields:
-    config_entry_id:
+    room_id:
       name: Room
       required: true
       selector:
-        config_entry:
-          integration: room_lighting
+        text:
 
 evaluate:
   name: Re-evaluate
   description: Re-evaluate profile selection, aggregate stays timers, indicator, and all-off state.
   fields:
-    config_entry_id:
+    room_id:
       name: Room
       required: true
       selector:
-        config_entry:
-          integration: room_lighting
+        text:
 
 capture:
   name: Capture
   description: Capture current controlled-device values into an Activation or preset Turn Off profile table.
   fields:
-    config_entry_id:
+    room_id:
       name: Room
       required: true
       selector:
-        config_entry:
-          integration: room_lighting
+        text:
     profile:
       name: Profile
       description: Profile key to capture. If omitted, the active profile is used.
@@ -165,9 +156,8 @@ stop_transition:
   name: Stop transition
   description: Stop a running app-driven transition at its current values.
   fields:
-    config_entry_id:
+    room_id:
       name: Room
       required: true
       selector:
-        config_entry:
-          integration: room_lighting
+        text:

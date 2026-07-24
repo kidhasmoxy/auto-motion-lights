@@ -6,7 +6,7 @@ import asyncio
 import hashlib
 import json
 import logging
-from collections.abc import Callable, Coroutine, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Iterable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -42,6 +42,7 @@ from .const import (
     DOMAIN,
     PROFILE_MODE_INACTIVE,
     PROFILE_TRANSITION_SOURCE,
+    ROOM_STORAGE_KEY_PREFIX,
     STORAGE_KEY_PREFIX,
     STORAGE_VERSION,
 )
@@ -344,11 +345,19 @@ class RoomLightingController:
         hass: HomeAssistant,
         entry: ConfigEntry,
         raw_config: Mapping[str, Any],
+        *,
+        room_id: str | None = None,
+        command_tracker: _SharedCommandOriginTracker | None = None,
+        command_coordinator: Any = None,
+        config_updated: Callable[[Mapping[str, Any]], Awaitable[None]] | None = None,
     ) -> None:
         """Initialize the controller without subscribing or doing I/O."""
         self.hass = hass
         self.entry = entry
+        self.room_id = room_id or entry.entry_id
         self.config = normalize_config(raw_config)
+        self._config_updated = config_updated
+        self._command_coordinator = command_coordinator
         self.flags = RuntimeFlags()
 
         self._lock = asyncio.Lock()
@@ -361,7 +370,7 @@ class RoomLightingController:
         self._timer_generations: dict[str, int] = {}
         self._running_timer_actions: set[tuple[str, int]] = set()
         self._timer_execution: ContextVar[tuple[str, int] | None] = ContextVar(
-            f"{DOMAIN}_{entry.entry_id}_timer_execution", default=None
+            f"{DOMAIN}_{self.room_id}_timer_execution", default=None
         )
         self._transition_task: asyncio.Task[None] | None = None
         self._tasks: set[asyncio.Task[Any]] = set()
@@ -382,10 +391,10 @@ class RoomLightingController:
         self._activation_checker: Any = None
         self._off_checker: Any = None
         domain_data = hass.data.setdefault(DOMAIN, {})
-        tracker = domain_data.get(_COMMAND_TRACKER_DATA_KEY)
+        tracker = command_tracker or domain_data.get(_COMMAND_TRACKER_DATA_KEY)
         if not isinstance(tracker, _SharedCommandOriginTracker):
             tracker = _SharedCommandOriginTracker()
-            domain_data[_COMMAND_TRACKER_DATA_KEY] = tracker
+        domain_data[_COMMAND_TRACKER_DATA_KEY] = tracker
         self._command_tracker = tracker
         self._command_owner = id(self)
         self._prior_snapshot: dict[str, dict[str, Any]] = {}
@@ -397,7 +406,11 @@ class RoomLightingController:
         self._store: Store[dict[str, Any]] = Store(
             hass,
             STORAGE_VERSION,
-            f"{STORAGE_KEY_PREFIX}.{entry.entry_id}",
+            (
+                f"{ROOM_STORAGE_KEY_PREFIX}.{self.room_id}"
+                if room_id is not None
+                else f"{STORAGE_KEY_PREFIX}.{entry.entry_id}"
+            ),
         )
 
     @property
@@ -2193,9 +2206,16 @@ class RoomLightingController:
                 f"Captured {'Turn Off' if turning_off else 'Activation'} "
                 f"settings for profile {key}"
             )
-            self.hass.config_entries.async_update_entry(
-                self.entry, options=normalize_config(self.config)
-            )
+            self.config = normalize_config(self.config)
+            if self._config_updated is not None:
+                await self._config_updated(self.config)
+            else:
+                # Compatibility for legacy one-room entries and focused unit
+                # tests. Root-managed rooms persist through their config
+                # subentry callback above.
+                self.hass.config_entries.async_update_entry(
+                    self.entry, options=self.config
+                )
             self._notify_and_save()
             return captured
 
@@ -2599,6 +2619,58 @@ class RoomLightingController:
         )
 
     async def _async_apply_target(
+        self,
+        entity_id: str,
+        target: Mapping[str, Any],
+        transition: float,
+        turning_off: bool,
+        context: Context,
+        force_operation: bool,
+        settings_profile: str | None = None,
+        origin_aliases: Mapping[str, Mapping[str, Any]] | None = None,
+        respect_control_type: bool = True,
+    ) -> None:
+        """Serialize and translate one captured target into an HA action call."""
+        coordinator = self._command_coordinator
+        if coordinator is None:
+            await self._async_apply_target_serialized(
+                entity_id,
+                target,
+                transition,
+                turning_off,
+                context,
+                force_operation,
+                settings_profile,
+                origin_aliases,
+                respect_control_type,
+            )
+            return
+
+        affected_targets = {entity_id: dict(target)}
+        affected_targets.update(
+            {
+                alias_entity_id: dict(alias_target)
+                for alias_entity_id, alias_target in (origin_aliases or {}).items()
+            }
+        )
+        async with coordinator.serialize(
+            room_id=self.room_id,
+            targets=affected_targets,
+            operation="turn_off" if turning_off else "activate",
+        ):
+            await self._async_apply_target_serialized(
+                entity_id,
+                target,
+                transition,
+                turning_off,
+                context,
+                force_operation,
+                settings_profile,
+                origin_aliases,
+                respect_control_type,
+            )
+
+    async def _async_apply_target_serialized(
         self,
         entity_id: str,
         target: Mapping[str, Any],

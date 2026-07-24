@@ -12,6 +12,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .controller import RoomLightingController, RoomLightingRuntime
 from .entity import room_device_info
+from .manager import RoomLightingManager, RoomRuntime
 
 
 async def async_setup_entry(
@@ -20,8 +21,16 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up one current-profile status sensor."""
-    runtime: RoomLightingRuntime = entry.runtime_data
-    async_add_entities([RoomLightingStatusSensor(entry, runtime.controller)])
+    runtime = entry.runtime_data
+    if isinstance(runtime, RoomLightingManager):
+        for room in runtime.rooms.values():
+            async_add_entities(
+                [RoomLightingStatusSensor(room, room.controller)],
+                config_subentry_id=room.subentry_id,
+            )
+        return
+    legacy: RoomLightingRuntime = runtime
+    async_add_entities([RoomLightingStatusSensor(entry, legacy.controller)])
 
 
 class RoomLightingStatusSensor(SensorEntity):
@@ -33,7 +42,9 @@ class RoomLightingStatusSensor(SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options: ClassVar[list[str]] = ["activated", "off", "paused"]
 
-    def __init__(self, entry: ConfigEntry, controller: RoomLightingController) -> None:
+    def __init__(
+        self, entry: ConfigEntry | RoomRuntime, controller: RoomLightingController
+    ) -> None:
         """Initialize the room status sensor."""
         self.controller = controller
         self._attr_unique_id = f"{entry.entry_id}_status"

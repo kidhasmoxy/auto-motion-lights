@@ -17,6 +17,7 @@ from .activator import (
 from .const import ACTIVATOR_TYPE_DIMMER
 from .controller import RoomLightingController, RoomLightingRuntime
 from .entity import activator_device_info
+from .manager import RoomLightingManager, RoomRuntime
 
 
 async def async_setup_entry(
@@ -25,11 +26,22 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the Room Lights Activator equivalent."""
-    runtime: RoomLightingRuntime = entry.runtime_data
-    if runtime.controller.config["behavior"].get(
+    runtime = entry.runtime_data
+    if isinstance(runtime, RoomLightingManager):
+        for room in runtime.rooms.values():
+            if room.controller.config["behavior"].get(
+                "create_activator", False
+            ) and activator_has_surface(room.controller, "light"):
+                async_add_entities(
+                    [RoomActivatorLight(room, room.controller)],
+                    config_subentry_id=room.subentry_id,
+                )
+        return
+    legacy: RoomLightingRuntime = runtime
+    if legacy.controller.config["behavior"].get(
         "create_activator", False
-    ) and activator_has_surface(runtime.controller, "light"):
-        async_add_entities([RoomActivatorLight(entry, runtime.controller)])
+    ) and activator_has_surface(legacy.controller, "light"):
+        async_add_entities([RoomActivatorLight(entry, legacy.controller)])
 
 
 class RoomActivatorLight(LightEntity):
@@ -47,7 +59,9 @@ class RoomActivatorLight(LightEntity):
     _attr_min_color_temp_kelvin = 1000
     _attr_max_color_temp_kelvin = 12000
 
-    def __init__(self, entry: ConfigEntry, controller: RoomLightingController) -> None:
+    def __init__(
+        self, entry: ConfigEntry | RoomRuntime, controller: RoomLightingController
+    ) -> None:
         """Initialize an activator for one Room Lighting entry."""
         self.controller = controller
         self._activator_type = configured_activator_type(controller)

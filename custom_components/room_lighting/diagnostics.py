@@ -8,21 +8,21 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .controller import RoomLightingRuntime
-from .model import normalize_config
+from .manager import (
+    RoomLightingManager,
+    room_config_from_subentry,
+    room_id_for_subentry,
+)
 
 
 async def async_get_config_entry_diagnostics(
     _hass: HomeAssistant, entry: ConfigEntry
 ) -> dict[str, Any]:
     """Return normalized configuration and JSON-safe runtime status."""
-    raw_config = dict(entry.data)
-    raw_config.update(dict(entry.options))
-
     runtime = getattr(entry, "runtime_data", None)
-    controller_status: dict[str, Any] | None = None
-    if isinstance(runtime, RoomLightingRuntime):
-        controller_status = deepcopy(runtime.controller.status)
+    manager_diagnostics: dict[str, Any] | None = None
+    if isinstance(runtime, RoomLightingManager):
+        manager_diagnostics = deepcopy(runtime.diagnostics())
 
     return {
         "config_entry": {
@@ -32,6 +32,15 @@ async def async_get_config_entry_diagnostics(
             "minor_version": entry.minor_version,
             "state": entry.state.value,
         },
-        "normalized_config": normalize_config(raw_config),
-        "controller_status": controller_status,
+        "global_settings": deepcopy(dict(entry.data.get("global_settings") or {})),
+        "rooms": [
+            {
+                "room_id": room_id_for_subentry(subentry),
+                "subentry_id": subentry.subentry_id,
+                "title": subentry.title,
+                "config": room_config_from_subentry(subentry),
+            }
+            for subentry in entry.subentries.values()
+        ],
+        "manager": manager_diagnostics,
     }

@@ -12,6 +12,7 @@ from .activator import activator_has_surface, activator_surface_name
 from .const import CONF_CREATE_ACTIVATOR
 from .controller import RoomLightingController, RoomLightingRuntime
 from .entity import activator_device_info, room_device_info
+from .manager import RoomLightingManager, RoomRuntime
 
 
 async def async_setup_entry(
@@ -20,20 +21,35 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up Hubitat-style test and update buttons."""
-    runtime: RoomLightingRuntime = entry.runtime_data
+    runtime = entry.runtime_data
+    if isinstance(runtime, RoomLightingManager):
+        for room in runtime.rooms.values():
+            async_add_entities(
+                _entities_for_room(room, room.controller),
+                config_subentry_id=room.subentry_id,
+            )
+        return
+    legacy: RoomLightingRuntime = runtime
+    async_add_entities(_entities_for_room(entry, legacy.controller))
+
+
+def _entities_for_room(
+    owner: ConfigEntry | RoomRuntime, controller: RoomLightingController
+) -> list[ButtonEntity]:
+    """Build button surfaces for one stable room identity."""
     entities: list[ButtonEntity] = [
-        RoomTestActivateButton(entry, runtime.controller),
-        RoomTestTurnOffButton(entry, runtime.controller),
-        RoomUpdateButton(entry, runtime.controller),
-        RoomStopTransitionButton(entry, runtime.controller),
+        RoomTestActivateButton(owner, controller),
+        RoomTestTurnOffButton(owner, controller),
+        RoomUpdateButton(owner, controller),
+        RoomStopTransitionButton(owner, controller),
     ]
-    if runtime.controller.config["behavior"].get("create_capture_device", False):
-        entities.append(RoomCaptureButton(entry, runtime.controller))
-    if runtime.controller.config["behavior"].get(
+    if controller.config["behavior"].get("create_capture_device", False):
+        entities.append(RoomCaptureButton(owner, controller))
+    if controller.config["behavior"].get(
         CONF_CREATE_ACTIVATOR, False
-    ) and activator_has_surface(runtime.controller, "button"):
-        entities.append(RoomActivatorButton(entry, runtime.controller))
-    async_add_entities(entities)
+    ) and activator_has_surface(controller, "button"):
+        entities.append(RoomActivatorButton(owner, controller))
+    return entities
 
 
 class RoomLightingButtonBase(ButtonEntity):
@@ -44,7 +60,7 @@ class RoomLightingButtonBase(ButtonEntity):
 
     def __init__(
         self,
-        entry: ConfigEntry,
+        entry: ConfigEntry | RoomRuntime,
         controller: RoomLightingController,
         key: str,
     ) -> None:
@@ -59,7 +75,9 @@ class RoomLightingButtonBase(ButtonEntity):
 class RoomTestActivateButton(RoomLightingButtonBase):
     """Bypass restrictions like Hubitat's in-app Activate test button."""
 
-    def __init__(self, entry: ConfigEntry, controller: RoomLightingController) -> None:
+    def __init__(
+        self, entry: ConfigEntry | RoomRuntime, controller: RoomLightingController
+    ) -> None:
         """Initialize the Activate test button."""
         super().__init__(
             entry,
@@ -77,7 +95,9 @@ class RoomTestActivateButton(RoomLightingButtonBase):
 class RoomTestTurnOffButton(RoomLightingButtonBase):
     """Bypass restrictions like Hubitat's in-app Turn Off test button."""
 
-    def __init__(self, entry: ConfigEntry, controller: RoomLightingController) -> None:
+    def __init__(
+        self, entry: ConfigEntry | RoomRuntime, controller: RoomLightingController
+    ) -> None:
         """Initialize the Turn Off test button."""
         super().__init__(
             entry,
@@ -95,7 +115,9 @@ class RoomTestTurnOffButton(RoomLightingButtonBase):
 class RoomUpdateButton(RoomLightingButtonBase):
     """Rebuild subscriptions and scheduled jobs like Hubitat's Update action."""
 
-    def __init__(self, entry: ConfigEntry, controller: RoomLightingController) -> None:
+    def __init__(
+        self, entry: ConfigEntry | RoomRuntime, controller: RoomLightingController
+    ) -> None:
         """Initialize the evaluate button."""
         super().__init__(
             entry,
@@ -111,7 +133,9 @@ class RoomUpdateButton(RoomLightingButtonBase):
 class RoomCaptureButton(RoomLightingButtonBase):
     """Capture current values for the active profile."""
 
-    def __init__(self, entry: ConfigEntry, controller: RoomLightingController) -> None:
+    def __init__(
+        self, entry: ConfigEntry | RoomRuntime, controller: RoomLightingController
+    ) -> None:
         """Initialize the Capture button."""
         super().__init__(entry, controller, "capture")
 
@@ -123,7 +147,9 @@ class RoomCaptureButton(RoomLightingButtonBase):
 class RoomStopTransitionButton(RoomLightingButtonBase):
     """Stop a running software transition."""
 
-    def __init__(self, entry: ConfigEntry, controller: RoomLightingController) -> None:
+    def __init__(
+        self, entry: ConfigEntry | RoomRuntime, controller: RoomLightingController
+    ) -> None:
         """Initialize the Stop Transition button."""
         super().__init__(entry, controller, "stop_transition")
 
@@ -137,7 +163,9 @@ class RoomActivatorButton(RoomLightingButtonBase):
 
     _attr_entity_category = None
 
-    def __init__(self, entry: ConfigEntry, controller: RoomLightingController) -> None:
+    def __init__(
+        self, entry: ConfigEntry | RoomRuntime, controller: RoomLightingController
+    ) -> None:
         """Initialize the ordinary Activator push button."""
         super().__init__(entry, controller, "activator_push")
         self._attr_translation_key = None

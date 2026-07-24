@@ -8,7 +8,15 @@ from homeassistant.const import Platform
 
 DOMAIN: Final = "room_lighting"
 NAME: Final = "Room Lighting"
-VERSION: Final = "0.3.0"
+VERSION: Final = "0.4.0"
+
+CONFIG_ENTRY_VERSION: Final = 2
+CONFIG_ENTRY_MINOR_VERSION: Final = 0
+CONFIG_ENTRY_KIND_ROOT: Final = "root"
+CONF_ENTRY_KIND: Final = "entry_kind"
+CONF_GLOBAL_SETTINGS: Final = "global_settings"
+ROOT_UNIQUE_ID: Final = "room_lighting_workspace"
+SUBENTRY_TYPE_ROOM: Final = "room"
 
 PLATFORMS: Final = [
     Platform.LIGHT,
@@ -204,6 +212,7 @@ SERVICE_TEST_TURN_OFF: Final = "test_turn_off"
 SERVICE_STOP_TRANSITION: Final = "stop_transition"
 SERVICE_CAPTURE: Final = "capture"
 ATTR_CONFIG_ENTRY_ID: Final = "config_entry_id"
+ATTR_ROOM_ID: Final = "room_id"
 ATTR_FORCE: Final = "force"
 ATTR_TRANSITION: Final = "transition"
 ATTR_PROFILE: Final = "profile"
@@ -211,5 +220,8 @@ ATTR_CAPTURE_OFF: Final = "capture_off"
 
 STORAGE_VERSION: Final = 1
 STORAGE_KEY_PREFIX: Final = f"{DOMAIN}.runtime"
+ROOM_STORAGE_KEY_PREFIX: Final = f"{STORAGE_KEY_PREFIX}.room"
+MIGRATION_STORAGE_VERSION: Final = 1
+MIGRATION_STORAGE_KEY: Final = f"{DOMAIN}.migration"
 
 SIGNAL_STATE_UPDATED: Final = f"{DOMAIN}_state_updated"

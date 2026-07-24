@@ -26,7 +26,7 @@ pending work, and failure behavior must agree.
 | Proof obligations | Every case has 3-8 explicit `PASS iff` obligations. Fixed invariants require per-system literal assertions plus a direct cross-system assertion; cataloguing proves none of them |
 | Local automated suite | Local model/controller/flow/importer/entity/harness contracts run against the pinned development environment; an exact count is intentionally not used as a parity metric |
 | Paired live evidence | **No case is Proven**; every `live_evidence` record remains `unproven` |
-| Live Home Assistant changes | **None**; deployment and live testing are intentionally deferred until the homeowner is present |
+| Production Home Assistant changes | **None**; household deployment and live-device testing are intentionally deferred until the homeowner is present |
 | Complete-parity claim | **Blocked** until the authoritative-source inventory is complete and every mapped obligation is Proven on the declared support matrix |
 
 `tests/golden_master/feature_inventory.json` is the source-aware feature denominator;
@@ -82,7 +82,7 @@ column is the parity verdict and remains authoritative.
 | GM-P0-24 | Profile adjustment never activates an inactive room | Implemented/local | Unproven |
 | GM-P0-25 | App Pause blocks both Activation and Turn Off | Partial/local; immediate and delayed gates are implemented, but the all-pending-work matrix and Hubitat cancel/freeze/consume policy require isolated live comparison | Unproven |
 | GM-P0-26 | Controller commands do not recursively retrigger the room | Implemented/live-dependent; an HA-wide tracker has local contracts for delayed entity-scoped contexts, bounded contextless target/native-fade matching, cross-room recognition, supersession, failure, and unload cleanup. Real provenance remains integration-dependent and contextless identical manual reports are not always causally distinguishable | Unproven |
-| GM-P0-27 | Multiple rooms remain isolated, including shared devices | Partial/live-dependent; entry-owned state and cross-room command-origin recognition have local contracts, but paired shared-device command arbitration/interleaving remains absent | Unproven |
+| GM-P0-27 | Multiple rooms remain isolated, including shared devices | Implemented/live-dependent; isolated room controllers now share one root manager, application-wide provenance tracker, serialized command coordinator, latest-room ownership record, and conflict/failure diagnostics. There is deliberately no hidden room priority. Exact real-device interleavings and Hubitat behavior still require paired evidence | Unproven |
 
 ## P1: extended Room Lighting behavior
 
@@ -131,9 +131,9 @@ column is the parity verdict and remains authoritative.
 | ID | Feature | Implementation status | Paired evidence |
 | --- | --- | --- | --- |
 | GM-LIVE-01 | Room/area bootstrap suggestions and capture | Partial/local; deterministic registry bootstrap/additive merge is tested, but the current eligible-device suggestion and initial-capture surface requires live registry/UI proof. HA area bootstrap does not infer a Hubitat mode entity, Mode Lighting tables, or exact mode/profile mappings | Unproven |
-| GM-LIVE-02 | Device Control table and Type coercion | Partial/local; native option forms and coercion exist, but fields are not fully conditional and capability metadata can expose unsupported or provisional controls | Unproven |
+| GM-LIVE-02 | Device Control table and Type coercion | Partial/live-dependent; the sidebar has capability-aware Type controls and conditionally reveals compatible target fields, while incomplete metadata and real command support remain device/integration dependent | Unproven |
 | GM-LIVE-03 | Manual device probe and no-report marker | Implemented/live-dependent; reversible probe/result storage is locally tested, while report timing and the no-report boundary require real integrations | Unproven |
-| GM-LIVE-04 | Update rebuilds subscriptions/schedules and discovers additions | Partial/local; the runtime Update button rebuilds current listeners/jobs, while additive area discovery is a separate save-and-reload options action and the one-page selector-refresh lifecycle is untested | Unproven |
+| GM-LIVE-04 | Update rebuilds subscriptions/schedules and discovers additions | Partial/local; the runtime Update button rebuilds current listeners/jobs, while the same sidebar provides inert area-suggestion preview and atomic scope save/reload. Exact Hubitat single-page Update/selector-refresh behavior remains unproven | Unproven |
 | GM-LIVE-05 | Stateless button output on Activation and Turn Off | Partial/local; repeated HA `button.press` routing is tested for Act and Off, but Hubitat command/action/button-number semantics have no established HA equivalent and require paired evidence | Unproven |
 | GM-LIVE-06 | v1.2.3 Activate-as-Group activator ON behavior | Partial/local; guarded HA group selection exists, while exact activator-ON eligibility, capability reporting, and target-device behavior remain live-dependent | Unproven |
 | GM-LIVE-07 | Scene activator ON versus direct level/color overrides | Partial/local; plain-on and override routing exist, but the complete scene/type/member trace matrix and real driver surfaces are absent | Unproven |
@@ -141,7 +141,7 @@ column is the parity verdict and remains authoritative.
 | GM-LIVE-09 | Native fade and app-driven transition remain distinct | Partial/live-dependent; local contracts distinguish native single-command fade from app-driven cadence and terminal-only discrete endpoints, while exact real-driver command shapes, reports, and timing remain unproven | Unproven |
 | GM-LIVE-10 | Preset-transition stop switch | Partial/local; transition-kind scoping is tested, but polarity, boundary, retained value, reset/restart, and post-completion behavior are not | Unproven |
 | GM-LIVE-11 | Multi-device commands have no invented legacy metering delay | Implemented/live-dependent; no application sleep is introduced, while ordering, inter-command latency, reliability, and packet behavior require live traces | Unproven |
-| GM-LIVE-12 | Exhaustive current v1.2.3 menus, conditional fields, and historical ZGM opt-in migration | Partial/local; the census and split HA option pages cover most paths, but the lock-menu discrepancy, pre-2.3.3 ZGM migration, remaining unconditional fields, solar-period compatibility field, exact defaults, and validation map are not fully resolved one to one | Unproven |
+| GM-LIVE-12 | Exhaustive current v1.2.3 menus, conditional fields, and historical ZGM opt-in migration | Partial/live-dependent; one complete sidebar now covers all modeled sections with progressive disclosure and authoritative Python validation. The lock-menu discrepancy, pre-2.3.3 ZGM migration, exact defaults/reveal rules, and pinned Hubitat UI comparison remain unresolved | Unproven |
 | GM-LIVE-13 | Legacy Room/Motion/Mode/Group/Scene/Transition import | Partial/local; conservative typed mapping, redaction, mandatory review, initially-paused safety, and a bounded persisted warning/unmapped-field audit are implemented. The observed Motion Lighting 1.6.5 `deviceList` schema now has explicit per-mode device/delay/lux/manual-behavior mapping tests; unobserved private fields and full pre/post-import behavioral equivalence remain unresolved | Unproven |
 | GM-LIVE-14 | Multi-device blocker and no-one-home semantics | Implemented/local | Unproven |
 | GM-LIVE-15 | Public-versus-pinned contact and lock direction claims | Partial/live-dependent; public feature-page directions conflict with the pinned menu census and every direction requires an explicit disposition and paired behavior result | Unproven |
@@ -156,19 +156,19 @@ presence cannot improve or reduce a Hubitat parity verdict.
 ## Known equivalence boundaries
 
 - The HA UI intentionally mirrors Hubitat's information architecture, not its exact
-  HTML or pixel-for-pixel layout. Initial scope and advanced behavior remain in
-  config/options flows, while an admin-only multi-room page owns the large arbitrary-
-  mode device matrix. New, missing, deliberately unmapped, and unavailable mode
-  values fail closed. Some advanced flow fields remain unconditional, so the exact
-  current Hubitat reveal/default/validation map remains a live/UI gate.
+  HTML or pixel-for-pixel layout. A minimal config flow creates one workspace; the
+  admin-only sidebar owns room scope, the arbitrary-mode device matrix, and all
+  normal and advanced behavior. New, missing, deliberately unmapped, and unavailable
+  mode values fail closed. Exact Hubitat reveal/default/validation behavior remains
+  a paired UI gate.
 - Hubitat's public feature page advertises contact-open/contact-closed and
   lock-locked/lock-unlocked directions more broadly than the pinned child menus
   observed in the census. Each source claim, pinned-version disposition, and HA path
   must remain explicit; a missing pinned or HA path is not silently waived.
-- Hubitat's Update lifecycle is also split: the runtime Update entity rebuilds the
-  current controller's subscriptions and schedules, while the options-flow area
-  refresh additively discovers entities and then saves/reloads the entry. This is
-  not yet evidence of Hubitat's single-page save/update/selector-refresh behavior.
+- Hubitat's Update lifecycle is still not assumed identical: the runtime Update
+  entity rebuilds the current room's subscriptions and schedules, while sidebar area
+  preview plus atomic save additively changes scope and reloads the root application.
+  This is not evidence of Hubitat's exact save/update/selector-refresh behavior.
 - Area bootstrap suggests eligible entities from the selected HA area. It does not
   guess a mode entity. The sidebar workspace discovers the selected entity's current
   options and preserves configured orphan values; incomplete imported mode mappings
@@ -195,9 +195,9 @@ presence cannot improve or reduce a Hubitat parity verdict.
   Pause policies are undocumented. Local plumbing does not establish whether
   pending work is canceled, frozen, resumed, consumed, or retimed identically;
   those cases remain unproven until tested on the pinned Hubitat version.
-- No live Home Assistant installation, device integration, scheduler restart, or
-  configuration UI has run this integration yet. Local HA test fixtures establish
-  code contracts, not real-HA behavior.
+- No production Home Assistant installation or household device integration has run
+  this release. Local fixtures and isolated-container UI/startup checks establish
+  engineering contracts, not real-device or paired Hubitat behavior.
 
 ## Golden-master protocol
 

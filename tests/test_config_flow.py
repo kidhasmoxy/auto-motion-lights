@@ -13,6 +13,7 @@ from custom_components.room_lighting import const
 from custom_components.room_lighting.config_flow import (
     RoomLightingConfigFlow,
     RoomLightingOptionsFlow,
+    RoomSubentryFlowHandler,
     _advanced_errors,
     _advanced_schema,
     _behavior_schema,
@@ -190,43 +191,63 @@ def test_optional_current_values_are_suggestions_and_can_be_cleared() -> None:
 
 
 @pytest.mark.asyncio
-async def test_manual_creation_is_one_safe_bootstrap_screen(
+async def test_user_creation_is_one_workspace_confirmation(
     hass: HomeAssistant,
 ) -> None:
-    """Manual creation no longer enters the long device-and-means wizard."""
+    """Initial setup creates only the singleton application workspace."""
     flow = RoomLightingConfigFlow()
     flow.hass = hass
 
-    result = await flow.async_step_manual(
-        {
-            const.CONF_NAME: "Living Room",
-            const.CONF_AREA_ID: ["living_room"],
-            const.CONF_MODE_ENTITY: "input_select.home_mode",
-        }
-    )
+    form = await flow.async_step_user()
+    result = await flow.async_step_user({"create_workspace": True})
 
+    assert form["type"] is FlowResultType.FORM
+    assert form["step_id"] == "user"
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Living Room"
-    assert result["options"][const.CONF_CONTROLLED_ENTITIES] == []
-    assert result["options"][const.CONF_ACTIVATION][const.CONF_MOTION_ENTITIES] == []
-    assert result["options"][const.CONF_AREA_ID] == ["living_room"]
-    assert result["options"][const.CONF_MODE_ENTITY] == "input_select.home_mode"
+    assert result["title"] == const.NAME
+    assert result["data"] == {
+        const.CONF_ENTRY_KIND: const.CONFIG_ENTRY_KIND_ROOT,
+        const.CONF_GLOBAL_SETTINGS: {},
+    }
+    assert result["options"] == {}
 
 
 @pytest.mark.asyncio
-async def test_panel_source_creates_an_inert_room_shell(
+async def test_obsolete_panel_config_flow_source_is_rejected(
     hass: HomeAssistant,
 ) -> None:
-    """The global sidebar can create every room after the first entry exists."""
+    """The panel creates supported config subentries, not config entries."""
     flow = RoomLightingConfigFlow()
     flow.hass = hass
 
     result = await flow.async_step_panel({const.CONF_NAME: "Kitchen"})
 
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "panel_uses_subentries"
+
+
+@pytest.mark.asyncio
+async def test_room_subentry_flow_creates_inert_stable_room_data(
+    hass: HomeAssistant,
+) -> None:
+    """Supported HA subentry creation stores a stable ID and no armed scope."""
+    flow = RoomSubentryFlowHandler()
+    flow.hass = hass
+    flow.context = {"source": "user"}
+
+    form = await flow.async_step_user()
+    result = await flow.async_step_user(
+        {const.CONF_NAME: "Kitchen", const.CONF_AREA_ID: ["kitchen"]}
+    )
+
+    assert form["type"] is FlowResultType.FORM
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Kitchen"
-    assert result["options"][const.CONF_CONTROLLED_ENTITIES] == []
-    assert result["options"][const.CONF_ACTIVATION][const.CONF_MOTION_ENTITIES] == []
+    assert result["unique_id"] == result["data"]["room_id"]
+    config = normalize_config(result["data"])
+    assert config[const.CONF_NAME] == "Kitchen"
+    assert config[const.CONF_AREA_ID] == ["kitchen"]
+    assert config[const.CONF_CONTROLLED_ENTITIES] == []
 
 
 def test_toggle_helpers_are_available_in_controlled_and_transition_selectors() -> None:

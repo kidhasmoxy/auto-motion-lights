@@ -1,14 +1,11 @@
 {
-  "title": "Room Lighting",
   "config": {
-    "flow_title": "Room Lighting: {name}",
     "step": {
       "user": {
-        "title": "Create a room lighting automation",
-        "description": "Create the first inert room shell or import a Hubitat Export/Import/Clone JSON document. After the first room, use the Room Lighting sidebar page to create and manage every room. Import source text is parsed in memory and is never saved in the config entry.",
-        "menu_options": {
-          "manual": "Create first room",
-          "import_hubitat": "Import Hubitat export"
+        "title": "Create Room Lighting workspace",
+        "description": "Create the one application workspace. No room or device is configured in this step; use the Room Lighting sidebar afterward.",
+        "data": {
+          "create_workspace": "Create Room Lighting workspace"
         }
       },
       "manual": {
@@ -340,6 +337,7 @@
       }
     },
     "error": {
+      "workspace_confirmation_required": "Confirm creation of the Room Lighting workspace.",
       "no_devices": "Select at least one controlled device.",
       "illuminance_threshold_required": "Enter a fixed illuminance threshold or choose an entity that supplies it.",
       "time_range_pair_required": "Enter both the start and end of the blocked time range.",
@@ -363,9 +361,41 @@
       "import_confirmation_required": "Review the warnings and explicitly enable confirmation before importing."
     },
     "abort": {
+      "already_configured": "The Room Lighting workspace already exists.",
+      "panel_uses_subentries": "Rooms are now created as subentries from the Room Lighting sidebar.",
       "invalid_panel_request": "The sidebar room request was incomplete. Return to Room Lighting and try again.",
       "import_not_parsed": "The transient Hubitat export is no longer available. Start the import again.",
       "import_not_mapped": "The transient Hubitat import mapping is no longer available. Start the import again."
+    }
+  },
+  "config_subentries": {
+    "room": {
+      "entry_type": "Room",
+      "initiate_flow": {
+        "user": "Add room",
+        "reconfigure": "Reconfigure room"
+      },
+      "step": {
+        "user": {
+          "title": "Add a Room Lighting room",
+          "description": "Create an inert room, then configure every setting in the Room Lighting sidebar.",
+          "data": {
+            "name": "Room name",
+            "area_id": "Optional Home Assistant area"
+          }
+        },
+        "reconfigure": {
+          "title": "Update room identity",
+          "description": "Normal and advanced room configuration remains in the Room Lighting sidebar.",
+          "data": {
+            "name": "Room name",
+            "area_id": "Optional Home Assistant area"
+          }
+        }
+      },
+      "abort": {
+        "already_configured": "This room already exists."
+      }
     }
   },
   "options": {
@@ -1276,7 +1306,7 @@
       "name": "Activate",
       "description": "Activate a room using its normal App Pause, Activation operation latch, OR-blocker, and already-Activated rules.",
       "fields": {
-        "config_entry_id": {
+        "room_id": {
           "name": "Room",
           "description": "Room Lighting entry to activate."
         },
@@ -1294,7 +1324,7 @@
       "name": "Turn off",
       "description": "Turn off a room using its configured method and normal App Pause, Turn Off operation latch, OR-blocker, and logical-state rules.",
       "fields": {
-        "config_entry_id": {
+        "room_id": {
           "name": "Room",
           "description": "Room Lighting entry to turn off."
         },
@@ -1312,7 +1342,7 @@
       "name": "Toggle",
       "description": "Activate or turn off based on the room's logical Activated state.",
       "fields": {
-        "config_entry_id": {
+        "room_id": {
           "name": "Room",
           "description": "Room Lighting entry to toggle."
         },
@@ -1326,7 +1356,7 @@
       "name": "Test Activate",
       "description": "Run Hubitat-style Test Activate while bypassing App Pause, the Activation operation latch, blockers, Don't Activate, and current logical state.",
       "fields": {
-        "config_entry_id": {
+        "room_id": {
           "name": "Room",
           "description": "Room Lighting entry to test."
         },
@@ -1340,7 +1370,7 @@
       "name": "Test Turn off",
       "description": "Run Hubitat-style Test Turn Off while bypassing App Pause, the Turn Off operation latch, blockers, Don't Turn Off, and current logical state.",
       "fields": {
-        "config_entry_id": {
+        "room_id": {
           "name": "Room",
           "description": "Room Lighting entry to test."
         },
@@ -1354,7 +1384,7 @@
       "name": "Resume Room Lighting",
       "description": "Clear App Pause for both Activation and Turn Off. Independent operation latches are unchanged.",
       "fields": {
-        "config_entry_id": {
+        "room_id": {
           "name": "Room",
           "description": "Room Lighting entry to resume."
         }
@@ -1364,7 +1394,7 @@
       "name": "Pause Room Lighting",
       "description": "Apply App Pause to both Activation and Turn Off. Independent operation latches are unchanged.",
       "fields": {
-        "config_entry_id": {
+        "room_id": {
           "name": "Room",
           "description": "Room Lighting entry to pause."
         }
@@ -1374,7 +1404,7 @@
       "name": "Re-evaluate",
       "description": "Re-evaluate profile selection, stays timers, indicator, and all-off state.",
       "fields": {
-        "config_entry_id": {
+        "room_id": {
           "name": "Room",
           "description": "Room Lighting entry to re-evaluate."
         }
@@ -1384,7 +1414,7 @@
       "name": "Capture",
       "description": "Capture current controlled-device values into an activation or preset turn-off profile table.",
       "fields": {
-        "config_entry_id": {
+        "room_id": {
           "name": "Room",
           "description": "Room Lighting entry whose controlled devices should be captured."
         },
@@ -1402,7 +1432,7 @@
       "name": "Stop transition",
       "description": "Stop a running app-driven transition at its current values.",
       "fields": {
-        "config_entry_id": {
+        "room_id": {
           "name": "Room",
           "description": "Room Lighting entry whose running transition should stop."
         }

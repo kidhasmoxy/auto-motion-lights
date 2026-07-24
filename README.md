@@ -1,230 +1,237 @@
 # Room Lighting for Home Assistant
 
-Room Lighting is a UI-configured Home Assistant custom integration inspired by
-Hubitat's Room Lighting app. Each Home Assistant config entry represents one room,
-so the same installation can manage any number of independently configured rooms.
+Room Lighting is a Home Assistant custom integration inspired by Hubitat Room
+Lighting. It keeps Room Lighting's persistent state machine, timers, latches,
+captures, transitions, activator behavior, and per-device profile participation in
+one Home Assistant-native application.
+
+Version 0.4.0 requires Home Assistant 2026.6.4 or newer and changes the integration
+to one application config entry with one config subentry per room.
 
 > [!IMPORTANT]
-> This project does **not** currently claim perfect or 100% Hubitat parity. The
-> source-aware inventory maps every currently identified Hubitat feature to one
-> or more paired cases and explicit `PASS iff` proof obligations, but **no case**
-> has accepted paired Hubitat/Home Assistant evidence. Catalog and feature counts
-> are computed from the checked-in JSON rather than treated as a completeness
-> claim. See the
-> [parity matrix](docs/PARITY_MATRIX.md) for the current evidence and known gaps.
-
-## What it creates
-
-Each configured room creates one virtual Room Lighting device with these entities:
-
-- An optional **Room Lights Activator** with Hubitat-style `switch`, `dimmer`,
-  `bulb`, `full`, or `shade` capability types. Home Assistant exposes a full
-  Activator as coordinated light, cover, switch, and ordinary push-button entities
-  on one child device; direct level, color, color-temperature, position, and tilt
-  commands are forwarded only to compatible Act-enabled members.
-- A **Room Lighting enabled** switch intended to model Hubitat app Pause across
-  Activation and Turn Off. Immediate local gates are tested; Hubitat's exact policy
-  for every kind of pending work remains a paired-live requirement.
-- **Test Activate**, **Test Turn Off**, **Update**, **Capture**, and
-  **Stop Transition** buttons.
-- A diagnostic **Status** sensor with the room's logical state, selected profile,
-  pending timers, and last decision reason.
-
-The integration also registers actions for activate, turn off, toggle, test,
-pause/resume, re-evaluate, capture, and stopping a transition. The `config_entry_id`
-selector in each action chooses the room, which avoids relying on generated entity
-IDs.
-
-Fan-percentage targets and compatible light-effect forwarding are optional Home
-Assistant-only extensions. They were not found in the pinned Hubitat Room Lighting
-surface and are excluded from the original-feature parity inventory.
+> This project does not claim perfect Hubitat parity. The checked-in census and
+> golden-master catalog are coverage inventories, not behavioral proof. Every
+> paired-evidence case remains `Unproven`; see the
+> [parity matrix](docs/PARITY_MATRIX.md).
 
 ## Architecture
 
-One config entry owns one `RoomLightingController`. The controller normalizes the
-entry's data and options, subscribes to the selected Home Assistant entities and
-schedules, applies per-device/profile targets, and publishes state to its entities.
-Logical activation, the activator's indicator, pause/latch state, and actual device
-states remain separate. A private Home Assistant `Store`, keyed by config-entry ID,
-serializes selected runtime flags, snapshots, deadlines, and eligible software-
-transition state. Local tests exercise several reconstruction and fail-closed paths,
-but not the complete real-restart timing matrix; deleting the entry also deletes that
-snapshot.
+One singleton `room_lighting` config entry owns the application lifecycle, sidebar,
+admin-only WebSocket API, services, and a central `RoomLightingManager`. The initial
+config flow has one job: create that workspace. It does not configure a room.
 
-Configuration is stored entirely in Home Assistant. No Hubitat connection or
-credentials are required at runtime. Hubitat is only a behavioral reference for the
-planned paired golden-master runs.
+Each room is a Home Assistant config subentry of type `room`. A room subentry owns
+its complete normalized configuration and stable room ID. Each room still has an
+isolated `RoomLightingController`, runtime snapshot, timers, latches, and logical
+state machine. The root manager creates, reloads, removes, and shuts down those
+controllers as one application.
 
-Configuration uses a hybrid UI. Home Assistant requires one config entry before it
-can load a custom integration and register a sidebar panel, so the normal config
-flow is used only to create the first inert room shell (or to run a reviewed Hubitat
-import). After that, the admin-only **Room Lighting** sidebar page is the primary
-multi-room workspace: it creates additional rooms, selects each room's controlled
-entity scope, and provides the Hubitat-style mode table that config flows cannot
-express cleanly. The entry's **Configure** action remains available for less-common
-means, blockers, transitions, captures, and advanced behavior.
+The manager also coordinates shared physical entities:
 
-For an occupied-house installation, use the
-[presence-required deployment runbook](docs/PRESENCE_REQUIRED_DEPLOYMENT.md). It
-keeps installation, restart, service calls, and pilot-room cutover explicitly gated
-on the homeowner being present.
+- Commands are serialized in request order through one application-wide
+  coordinator.
+- Command provenance is shared by every room, so another Room Lighting room's
+  command is not treated as a physical manual change merely because it came from a
+  different controller.
+- The latest completed room command is recorded per entity.
+- Overlapping, superseded, and failed decisions are surfaced in diagnostics.
+- There is no hidden room priority or ownership policy. A later serialized command
+  may produce the later device state; conflicts remain visible for review.
 
-## Requirements
+Every room continues to create one virtual Room Lighting device. Its entities and
+device are associated with both the singleton root entry and the correct room
+subentry using Home Assistant's supported registry APIs. Stable room IDs keep the
+legacy virtual entity/device identifiers intact during migration wherever Home
+Assistant supports that association update.
 
-- Home Assistant 2026.6.4 or newer (the automated HA-aware suite is pinned to and
-  runs against 2026.6.4)
-- A supported Home Assistant installation that permits custom integrations
-- Existing Home Assistant entities for the lights, switches, sensors, covers, fans,
-  buttons, and other devices a room should observe or control
+Configuration and runtime snapshots are stored in Home Assistant. A Hubitat
+connection is not required at runtime.
+
+## What each room creates
+
+Depending on its settings, a room exposes:
+
+- A **Room Lighting enabled** switch for application Pause.
+- **Test Activate**, **Test Turn Off**, **Update**, **Capture**, and
+  **Stop Transition** buttons.
+- A **Status** sensor with logical state, selected profile, timers, and the latest
+  decision.
+- An optional Room Lights Activator represented as coordinated switch, light,
+  cover, and button surfaces on the same room device, according to its selected
+  capability type.
+
+The integration also registers activate, turn off, toggle, test, pause/resume,
+re-evaluate, capture, and stop-transition actions. New action calls use a stable
+`room_id`. The old `config_entry_id` field remains a compatibility alias for
+existing automations migrated from 0.3.x; its value is the legacy room ID, not the
+new root entry ID.
+
+Fan-percentage targets and compatible light-effect forwarding are clearly scoped
+Home Assistant-only extensions. They are excluded from the original-feature parity
+inventory.
 
 ## Installation
-
-### Manual installation
-
-1. Copy `custom_components/room_lighting` into the `custom_components` directory
-   under the Home Assistant configuration directory.
-2. Restart Home Assistant.
 
 ### HACS custom repository
 
 1. In HACS, open **Custom repositories**.
-2. Add `https://github.com/kidhasmoxy/auto-motion-lights` with the category
-   **Integration**.
-3. Find **Room Lighting**, install it, and restart Home Assistant.
+2. Add `https://github.com/kidhasmoxy/auto-motion-lights` as an **Integration**.
+3. Install **Room Lighting** and restart Home Assistant.
 
-This project is not in the default HACS catalog. Adding the repository explicitly is
-required.
+This repository is not in the default HACS catalog.
 
-## Configure a room
+### Manual installation
 
-1. Open **Settings > Devices & services**.
-2. Select **Add integration**, search for **Room Lighting**, and start the flow.
-3. Name the first room. Area and Home Mode are optional. This bootstrap is one
-   screen, and the new room starts inert with no controlled devices or activation
-   means.
-4. Open the single **Room Lighting** sidebar entry. Its room list contains every
-   Room Lighting room and its **+** button creates additional inert rooms without
-   returning to Devices & services. Select the controlled entities for each room,
-   pick any `input_select` or `select` as **Home Mode**, and save once to populate
-   the mode table. Every mode then has independent Act, Off, Force, Type, activation
-   target, preset-off target, motion stay, and contact stay settings for every
-   device. Newly added devices begin with Act and Off disabled.
-5. Open the entry's **Configure** action when needed to edit activation/turn-off
-   means, blockers, individual default-profile device rows,
-   captured targets, profiles, and time periods. **Capture into an existing profile**
-   updates only that profile's Activation or preset Turn Off table from currently
-   available stateful devices; other profile fields and uncaptured values remain.
+1. Copy `custom_components/room_lighting` into the Home Assistant configuration
+   directory's `custom_components` folder.
+2. Restart Home Assistant.
 
-The mode list is not fixed to `Away`, `Day`, `Evening`, and `Night`: values are
-discovered from the selected Home Mode entity and arbitrary additional values can be
-added. A value that is missing, newly introduced, unavailable, or deliberately left
-unconfigured resolves to an inert profile and cannot activate devices, including
-through a forced Activate action. To reproduce a vacancy-only mode such as the live
-Kitchen or Upstairs `Night` setup, keep that mode configured, turn **Act** off, keep
-**Off** on, and enable its motion stay.
+For an occupied home, follow the
+[presence-required deployment runbook](docs/PRESENCE_REQUIRED_DEPLOYMENT.md). Do not
+install, restart, or pilot the integration without someone present to observe the
+house.
 
-Selecting an area during the first-room bootstrap only associates the room; it does
-not arm the automation. **Refresh suggestions from the area** can be run explicitly
-from the entry's Configure menu after devices are added to Home Assistant. That
-operation is additive and never removes selections, recaptures existing targets, or
-overwrites customized rows. Area refresh does not infer Hubitat Mode Lighting
-tables, a mode entity, or exact legacy mode/profile mappings; those remain explicit
-configuration/import-review work.
+## First-time setup
 
-The GUI intentionally follows the Hubitat approach of separating controlled-device
-settings, means to activate, means to turn off, restrictions/behavior, and profiles.
-Home Assistant selectors are used throughout, so entity, area, time, condition, and
-trigger choices are made in the normal Home Assistant UI.
+1. Open **Settings > Devices & services > Add integration**.
+2. Search for **Room Lighting**.
+3. Confirm **Create Room Lighting workspace** once.
+4. Open the new **Room Lighting** sidebar entry and create an inert room.
 
-Stateful controls and Home Assistant trigger-editor gestures can be configured to
-toggle the room through the same logical toggle path as the `room_lighting.toggle`
-action. Create Transition has one dedicated **Capture Transition Source (T)** step;
-at execution, the destination is the normal Activation table selected by the current
-default, mode, or time-period profile. There are no arbitrary endpoint selectors or
-a reverse-direction option.
+Only one workspace can exist. Normal room configuration and Hubitat import happen
+in the sidebar, not the config-entry options flow.
 
-Hubitat imports start Paused and require device mapping plus explicit warning review.
-The importer recognizes the observed Motion Lighting 1.6.5 `deviceList` export shape,
-including arbitrary per-mode color-temperature, dimmer, and switch participation,
-per-mode inactivity delays, additional off-only devices, lux thresholds, motion
-blockers, mode adjustment, manual-off lockout, and level override. This is the shape
-used by the six inspected legacy room apps; an imported room still cannot run until
-it is reviewed and explicitly resumed. The saved import metadata contains a bounded,
-redacted audit of warning context and unmapped group/field names and counts. It does
-not retain raw unmapped values, source payloads, or credentials. Unknown private
-fields remain warnings rather than being guessed, and exact imported behavior remains
-subject to version-specific paired validation.
+## Sidebar workspace
 
-## Actions
+The admin-only sidebar is the complete configuration interface. Its room editor is
+split into nine progressive sections:
 
-| Action | Purpose |
-| --- | --- |
-| `room_lighting.activate` | Run normal room activation rules. |
-| `room_lighting.turn_off` | Run the configured turn-off method and restrictions. |
-| `room_lighting.toggle` | Choose activate or turn off from logical room state. |
-| `room_lighting.test_activate` | Force the configuration flow's Activate test. |
-| `room_lighting.test_turn_off` | Force the configuration flow's Turn Off test. |
-| `room_lighting.enable` | Resume the Room Lighting automation. |
-| `room_lighting.disable` | Pause both Activation and Turn Off for the room. |
-| `room_lighting.evaluate` | Recalculate profile, timers, indicator, and all-off state. |
-| `room_lighting.capture` | Capture current device values into an activation or off profile. |
-| `room_lighting.stop_transition` | Stop an active software transition at its current values. |
+1. Overview
+2. Devices and modes
+3. Activation
+4. Turn off
+5. Conditions and overrides
+6. Profiles, periods, and capture
+7. Transitions
+8. Activator and indicator
+9. Diagnostics and maintenance
 
-`activate` and `turn_off` support an optional transition override. Their `force`
-option bypasses room-level restrictions and current-state optimization, so it should
-be used deliberately.
+From that workspace an administrator can create, rename, clone, export, import, and
+delete rooms; associate areas; preview inert area suggestions; manage controlled
+entities; configure default, mode, and period profiles; edit Act/Off/Force and
+capability-aware targets; configure every guided means, blocker, latch, override,
+transition, activator, and indicator; capture values; probe devices; run explicit
+test actions; and inspect room/shared-device diagnostics.
+
+The panel uses conditional sections so settings appear only when relevant. Expert
+JSON editors remain available for Home Assistant trigger/condition structures and
+complete normalized records. Python performs the authoritative validation. Saves
+use revision checks and a reload/rollback transaction: a validation or reload
+failure leaves the previously active room configuration in place.
+
+Unsaved drafts are marked in the header and guarded on reload, room changes, and
+navigation. Scope removals and room deletion require explicit confirmation. Test
+actions and capture operations are visibly separate from saving the draft.
+
+## Safety defaults
+
+- New rooms have no controlled entities or activation means and start inert.
+- Area suggestions are previews and never arm a room automatically.
+- Newly added controlled devices begin with Act, Off, and Force disabled.
+- Removing a controlled device requires confirmation and removes its active profile
+  rows from the saved scope.
+- Missing, unavailable, new, or unmapped Home Mode values resolve to an inert
+  profile. A forced normal Activate request cannot activate through that profile.
+- Hubitat imports and clones start Paused.
+- Ambiguous imported behavior remains disabled and is reported as a review warning.
+- Normal save and runtime test actions are separate operations.
+
+## Home Mode and profiles
+
+Home Assistant has no native equivalent of Hubitat Hub Mode. A room can select an
+`input_select` or `select` entity as its Home Mode source.
+
+Mode values are never hard-coded. The workspace discovers current select options,
+accepts arbitrary additional values, preserves configured orphan values for review,
+and lets each room use a different subset. Every mode/device row independently
+controls Act, Off, Force, type, Activation target, preset-off target, and motion and
+contact stays. Off-only/vacancy profiles are supported.
+
+Rooms can instead use one default profile or recurring lighting periods. Periods
+support named reusable Day Groups, fixed local times, sunrise/sunset, signed
+offsets, and per-period profile selection. Conflicting schedule boundaries are
+rejected server-side. An active room can optionally adjust when its selected profile
+changes.
+
+## Hubitat import
+
+Start Hubitat import from **Diagnostics and maintenance**. Paste the exported
+document, select the child app when needed, map source devices to Home Assistant
+entities, and preview every warning before creating the room.
+
+The importer recognizes the currently modeled Room Lighting, Motion Lighting, Mode
+Lighting, Group, Scene, and Scene Transition shapes. The inspected Motion Lighting
+1.6.5 `deviceList` structure has explicit per-mode mapping support. Import metadata
+stores only a bounded, redacted audit; it does not retain the source payload,
+credentials, or raw unknown values. Unknown or ambiguous private fields are warnings
+and remain disabled rather than being guessed. Successful parsing is not proof of
+behavioral equivalence.
+
+## Upgrade from 0.3.x
+
+Version 0.4.0 automatically detects the old one-config-entry-per-room layout before
+any room controllers start. It selects one singleton root entry and converts every
+legacy room to a room subentry while preserving its normalized configuration and
+using the legacy config-entry ID as the stable room identity.
+
+The migration also copies and verifies persisted snapshots under stable room keys,
+updates entity/device registry associations without changing unique IDs, retains
+unavailable entity references and import warnings, and records an interruption-safe
+journal. Secondary legacy entries and obsolete snapshots are removed only after the
+new records verify. Conflicting roots or corrupt room data stop migration safely
+instead of guessing. Migration itself does not activate or resume a room.
+
+The migration is one-way. Version 0.3.x does not understand room subentries, so a
+code-only downgrade is not supported. Create and verify a full Home Assistant backup
+before upgrading; restore that backup to return to the old layout. See
+[migration details](docs/MIGRATION.md).
 
 ## Diagnostics and troubleshooting
 
-From the Room Lighting config entry, choose **Download diagnostics**. The report
-contains the normalized room configuration and a JSON-safe snapshot of controller
-status. Room Lighting stores entity IDs, target values, trigger/condition definitions,
-and timing choices but no credentials, so these fields are intentionally retained in
-the report. Review them before sharing because entity IDs and room names can still be
-personally revealing.
+The sidebar diagnostics section reports controller status, command failures, latest
+shared-entity owners, and overlapping decisions. Home Assistant's root-entry
+**Download diagnostics** action includes application and per-room state.
 
-The Status sensor offers a smaller live view suitable for dashboards. For a behavior
-disagreement, retain diagnostics plus the timestamped source event and downstream
-service calls; final light state alone is not enough to establish parity.
+Diagnostics intentionally retain normalized entity IDs, targets,
+trigger/condition definitions, and room names because they are needed to understand
+behavior. Review them before sharing. Raw Hubitat imports and credentials are not
+stored.
 
-## Parity and evidence gate
+For a behavior disagreement, retain the source event, timestamps, downstream service
+calls, room diagnostics, and final state. A matching final light state alone is not
+enough to prove parity.
 
-The [Hubitat Room Lighting parity matrix](docs/PARITY_MATRIX.md) is the release gate.
-Every row distinguishes implementation/static inspection from live golden-master
-evidence. Complete parity may only be claimed after all rows are marked **Proven**
-against a declared Home Assistant, Hubitat, and device/driver support matrix with
-retained traces. Until then, individual verified features may be described, but the
-project must not advertise perfect emulation.
+## Known parity boundaries
 
-The companion [feature census](docs/HUBITAT_CENSUS.md) and machine-readable
-`tests/golden_master/feature_inventory.json` form the working inventory of the
-documented and pinned-version observed surface. Structural validation verifies
-source metadata, feature-to-case mappings, case records, and proof-obligation shape;
-it does not prove behavior. Every case is deliberately marked `unproven` until the
-two-system harness retains matching traces and assertions. Obligations with a fixed
-invariant additionally require retained literal assertions from each system as well
-as a direct cross-system comparison.
+- Physical-versus-digital provenance and identical-state reports vary by Home
+  Assistant integration.
+- Driver capabilities, reports, timing, and command rounding require real-device
+  validation.
+- Hubitat collision, pause, restart, transition, and private-import rules are not
+  fully documented and remain paired-live obligations.
+- A service call to a Home Assistant group entity is not proof of Zigbee Group
+  Messaging. Radio-level multicast, retry, acknowledgement, and failed-member
+  behavior require a validated ZHA/Zigbee2MQTT adapter and packet evidence.
+- Stateless Home Assistant buttons do not establish Hubitat action/button-number
+  semantics by themselves.
 
-Known open equivalence boundaries include Hubitat's remaining conditional
-GUI/default details, exact timer/collision/restart policies, unobserved private legacy
-exports, stateless button action/number semantics, physical-versus-digital event
-provenance, and Zigbee group packet behavior. The current manual-off latch clears on
-a real off-to-on event and can optionally clear on profile change; no manual-off
-timeout is claimed.
+See the [feature census](docs/HUBITAT_CENSUS.md),
+[parity matrix](docs/PARITY_MATRIX.md), and machine-readable
+`tests/golden_master/feature_inventory.json` for the complete evidence boundary.
 
-Local contracts cover the HA-wide command-origin tracker, native fade routing for
-normal Activation and conventional Turn Off, and terminal-only handling of discrete
-switch/button targets during software transitions. Real integration provenance,
-driver command/report behavior, and scheduler timing remain live-dependent.
+## Development and validation
 
-The comparison protocol records equivalent configurations, initial state, timestamped
-stimuli, timer transitions, downstream commands, logical/indicator state, final state,
-versions, and repeat count on both platforms.
-
-## Development
-
-The repository includes pure-model, Home Assistant controller/config-flow, importer,
-entity, timer/restart, catalog, and live-harness contract tests. Run them from the
+The development environment pins Home Assistant exactly to 2026.6.4. From the
 repository root:
 
 ```powershell
@@ -233,28 +240,18 @@ uv sync --group dev
 .venv\Scripts\python -m compileall -q custom_components tests tools
 .venv\Scripts\ruff check .
 .venv\Scripts\ruff format --check .
+node --check custom_components\room_lighting\frontend\room-lighting-panel.js
 ```
 
-`pyproject.toml` pins the Home Assistant and tool versions used by this checkout;
-`uv sync --group dev` creates or refreshes the local `.venv`. The integration is not
-packaged or published to Python package indexes.
+Release validation also runs Hassfest, HACS validation, an isolated Home Assistant
+2026.6.4 container, legacy-migration smoke coverage, and desktop/tablet browser
+checks. None of those local checks can change a golden-master case to `Proven`.
 
-The manifest links to the published repository and issue tracker and identifies
-`@kidhasmoxy` as the code owner. Home Assistant's official Hassfest checks are run
-before publication.
-
-These checks do not become parity evidence until the matching scenario is compared
-with a live Hubitat trace. See the
-[live golden-master harness](tools/live_golden_master/README.md) for the two-system
-recording and assertion gate.
-
-No live Home Assistant installation, config entry, device, or automation was changed
-or behaviorally exercised while producing the current local evidence. Real Home
-Assistant startup ordering, integration capability reports, device commands, and
-event provenance therefore remain live validation work.
+No production Home Assistant installation should be changed as part of local
+development or release validation.
 
 ## License
 
 Room Lighting is released under the [MIT License](LICENSE). Hubitat and Hubitat Room
-Lighting are names of their respective owner; this project is an independent Home
-Assistant integration.
+Lighting are names of their respective owner; this is an independent Home Assistant
+integration.

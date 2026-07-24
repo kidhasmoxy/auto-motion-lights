@@ -225,8 +225,10 @@ Coverage: `GM-P2-53`, `GM-P2-54`.
   bounded contextless target matching, native-fade intermediate reports, shared-room recognition,
   supersession, failed calls, and unload cleanup. Contextless causality and integration provenance
   remain inherently live-dependent.
-- Each HA config entry owns private controller state. Shared-device command ordering and final-state
-  arbitration still require paired-live interleavings.
+- One HA root config entry owns a manager of room-subentry controllers. Room state remains isolated,
+  while shared commands use application-wide provenance, deterministic serialization, latest-room
+  ownership records, and conflict/failure diagnostics without an invented priority policy. Exact
+  final-state arbitration still requires paired-live interleavings.
 - Simultaneous Activation/Turn Off and repeated delayed events have scenario records and selected
   local contracts; exact collision ordering, scheduler boundaries, and Hubitat coalescing policy
   remain unproven.
@@ -250,9 +252,10 @@ Coverage: `GM-P0-26`, `GM-P0-27`, `GM-P1-45`, `GM-P1-46`, `GM-P1-55`,
   disabled rather than guessed.
 - HA area bootstrap does not guess a mode entity. The selected Home Mode entity's options and
   imported mappings are managed explicitly in the dedicated sidebar workspace.
-- The current HA UI uses a dedicated arbitrary-mode workspace plus options-flow pages for advanced
-  behavior; some advanced fields are unconditional. Exact Hubitat reveal rules, defaults,
-  validation, and one-page Update behavior require pinned GUI comparison.
+- The current HA UI uses one complete admin sidebar with progressive sections for scope, arbitrary
+  modes, means, blockers, overrides, profiles/periods/capture, transitions, activator/indicator, and
+  diagnostics. The config flow only creates the singleton workspace. Exact Hubitat reveal rules,
+  defaults, validation, and one-page Update behavior still require pinned GUI comparison.
 - Repeated HA `button.press` calls establish only local routing. Hubitat command/action/button-number
   semantics for stateless controllers remain unknown.
 - Home Assistant integrations vary in physical/digital context propagation and identical-state report
@@ -261,8 +264,9 @@ Coverage: `GM-P0-26`, `GM-P0-27`, `GM-P1-45`, `GM-P1-46`, `GM-P1-55`,
   acknowledgements, or failed-member behavior; packet-level evidence is required.
 - Exact delay, stay, grace, transition, pause, collision, and restart behavior requires controlled
   clock and real-restart matrices on both systems.
-- No live Home Assistant installation, config flow, device, or scheduler restart has exercised this
-  integration. Local HA fixtures are not live-HA behavioral evidence.
+- No production Home Assistant installation or household device has exercised this release. Local
+  HA fixtures and isolated-container startup/UI checks are not real-device or paired behavioral
+  evidence.
 - Hubitat's public feature page advertises contact-open/contact-closed and
   lock-locked/lock-unlocked events for both Activation and Turn Off, while the pinned child menu
   exposed only contact-open and lock-unlock Activation, contact-close Turn Off, and no Turn Off

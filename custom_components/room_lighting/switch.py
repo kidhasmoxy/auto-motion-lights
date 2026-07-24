@@ -13,6 +13,7 @@ from .activator import activator_has_surface, activator_surface_name
 from .const import CONF_CREATE_ACTIVATOR
 from .controller import RoomLightingController, RoomLightingRuntime
 from .entity import activator_device_info, room_device_info
+from .manager import RoomLightingManager, RoomRuntime
 
 
 async def async_setup_entry(
@@ -21,15 +22,26 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the Activation-pause and optional Activator switches."""
-    runtime: RoomLightingRuntime = entry.runtime_data
-    entities: list[SwitchEntity] = [
-        RoomAutomaticActivationSwitch(entry, runtime.controller)
-    ]
-    if runtime.controller.config["behavior"].get(
+    runtime = entry.runtime_data
+    if isinstance(runtime, RoomLightingManager):
+        for room in runtime.rooms.values():
+            entities = _entities_for_room(room, room.controller)
+            async_add_entities(entities, config_subentry_id=room.subentry_id)
+        return
+    legacy: RoomLightingRuntime = runtime
+    async_add_entities(_entities_for_room(entry, legacy.controller))
+
+
+def _entities_for_room(
+    owner: ConfigEntry | RoomRuntime, controller: RoomLightingController
+) -> list[SwitchEntity]:
+    """Build switch surfaces for one stable room identity."""
+    entities: list[SwitchEntity] = [RoomAutomaticActivationSwitch(owner, controller)]
+    if controller.config["behavior"].get(
         CONF_CREATE_ACTIVATOR, False
-    ) and activator_has_surface(runtime.controller, "switch"):
-        entities.append(RoomActivatorSwitch(entry, runtime.controller))
-    async_add_entities(entities)
+    ) and activator_has_surface(controller, "switch"):
+        entities.append(RoomActivatorSwitch(owner, controller))
+    return entities
 
 
 class RoomLightingSwitchBase(SwitchEntity):
@@ -40,7 +52,7 @@ class RoomLightingSwitchBase(SwitchEntity):
 
     def __init__(
         self,
-        entry: ConfigEntry,
+        entry: ConfigEntry | RoomRuntime,
         controller: RoomLightingController,
         key: str,
     ) -> None:
@@ -69,7 +81,9 @@ class RoomLightingSwitchBase(SwitchEntity):
 class RoomAutomaticActivationSwitch(RoomLightingSwitchBase):
     """Pause or resume the room's automatic Activation and Turn Off behavior."""
 
-    def __init__(self, entry: ConfigEntry, controller: RoomLightingController) -> None:
+    def __init__(
+        self, entry: ConfigEntry | RoomRuntime, controller: RoomLightingController
+    ) -> None:
         """Initialize the pause switch."""
         super().__init__(
             entry,
@@ -94,7 +108,9 @@ class RoomAutomaticActivationSwitch(RoomLightingSwitchBase):
 class RoomActivatorSwitch(RoomLightingSwitchBase):
     """Expose the Activator's ordinary switch capability."""
 
-    def __init__(self, entry: ConfigEntry, controller: RoomLightingController) -> None:
+    def __init__(
+        self, entry: ConfigEntry | RoomRuntime, controller: RoomLightingController
+    ) -> None:
         """Initialize the Activator switch surface."""
         super().__init__(entry, controller, "activator_switch")
         self._attr_translation_key = None
