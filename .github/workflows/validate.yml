@@ -67,6 +67,16 @@ jobs:
             -e SUPERVISOR_TOKEN=ci-token \
             auto-motion-lights-addon:ci
           trap 'docker stop "$container" >/dev/null 2>&1 || true' EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            if docker exec "$container" python -c \
+              "from urllib.request import urlopen; assert urlopen('http://127.0.0.1:8099/health', timeout=1).read()==b'ok\n'"; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" -eq 1
           docker exec "$container" python -c \
             "import json; from urllib.request import urlopen; assert urlopen('http://127.0.0.1:8099/health').read()==b'ok\n'; status=json.load(urlopen('http://127.0.0.1:8099/api/status')); assert status['mode']=='command-pilot-capable'; assert status['controller']=='default-unarmed'; assert status['service_calls']=='only-while-explicitly-armed'"
 

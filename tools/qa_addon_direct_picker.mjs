@@ -430,7 +430,13 @@ async function stopProcess(child) {
     new Promise((resolvePromise) => child.once("exit", resolvePromise)),
     delay(2_000),
   ]);
-  if (child.exitCode === null) child.kill("SIGKILL");
+  if (child.exitCode === null) {
+    child.kill("SIGKILL");
+    await Promise.race([
+      new Promise((resolvePromise) => child.once("exit", resolvePromise)),
+      delay(2_000),
+    ]);
+  }
 }
 
 async function main() {
@@ -720,7 +726,12 @@ async function main() {
     const resolvedProfile = resolve(profileDirectory);
     const resolvedTemp = `${resolve(tmpdir())}${sep}`;
     if (resolvedProfile.startsWith(resolvedTemp)) {
-      await rm(resolvedProfile, { recursive: true, force: true });
+      await rm(resolvedProfile, {
+        recursive: true,
+        force: true,
+        maxRetries: 10,
+        retryDelay: 100,
+      });
     }
   }
 }
