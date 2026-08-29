@@ -4,14 +4,14 @@
     "step": {
       "user": {
         "title": "Create Auto Motion Lights workspace",
-        "description": "Creates the v2 workspace in shadow-only mode. It cannot issue device commands.",
+        "description": "Creates the Auto Motion Lights workspace and controller device. Enabled rules can issue Home Assistant device commands.",
         "data": {
-          "create_workspace": "Create shadow-only workspace"
+          "create_workspace": "Create workspace"
         }
       }
     },
     "error": {
-      "workspace_confirmation_required": "Confirm creation of the shadow-only workspace."
+      "workspace_confirmation_required": "Confirm creation of the Auto Motion Lights workspace."
     },
     "abort": {
       "already_configured": "The Auto Motion Lights workspace already exists."
@@ -21,24 +21,25 @@
     "rule": {
       "entry_type": "Rule",
       "initiate_flow": {
-        "reconfigure": "Edit shadow rule",
-        "user": "Add shadow rule"
+        "reconfigure": "Edit rule",
+        "user": "Add rule"
       },
       "abort": {
-        "reconfigure_successful": "The shadow rule was updated. It remains unable to issue device commands."
+        "reconfigure_successful": "The rule was updated. If enabled, it can control its selected outputs."
       },
       "step": {
         "user": {
           "title": "Name and locate the rule",
-          "description": "The selected areas filter suggestions only. Nothing is automatically armed.",
+          "description": "Areas filter the device and entity suggestions. Enabled rules begin controlling their selected outputs as soon as they are saved.",
           "data": {
             "name": "Rule name",
+            "enabled": "Enable this rule",
             "area_ids": "Home Assistant areas"
           }
         },
         "controlled": {
           "title": "Choose controlled outputs",
-          "description": "Home Assistant filters this picker to supported light, switch, helper, cover, and button entities.",
+          "description": "Home Assistant filters this picker to supported light, switch, and input-boolean helper entities.",
           "data": {
             "controlled_entities": "Controlled devices and entities"
           }
@@ -54,7 +55,7 @@
         },
         "activation": {
           "title": "Means to Activate",
-          "description": "Capability filters mirror Hubitat's defaults. Static Home Assistant event and device triggers run in shadow mode; other trigger types and templates fail closed.",
+          "description": "Capability filters mirror Hubitat's defaults. Static Home Assistant event and device triggers run when the rule is enabled; unsupported trigger types and templates are rejected.",
           "data": {
             "activation_motion_entities": "Motion becomes active",
             "activation_contact_open_entities": "Contact opens",
@@ -70,7 +71,7 @@
         },
         "turn_off": {
           "title": "Means to Turn Off",
-          "description": "These are independent OR alternatives. Static Home Assistant event and device triggers run in shadow mode; other trigger types and templates fail closed.",
+          "description": "These are independent OR alternatives. Static Home Assistant event and device triggers run when the rule is enabled; unsupported trigger types and templates are rejected.",
           "data": {
             "turn_off_motion_entities": "Motion becomes inactive",
             "turn_off_contact_closed_entities": "Contact closes",
@@ -111,7 +112,7 @@
       "error": {
         "name_required": "Enter a rule name.",
         "controlled_required": "Select at least one controlled output.",
-        "unsupported_controlled": "Select only supported light, switch, helper, cover, or button entities.",
+        "unsupported_controlled": "Select only supported light, switch, or input-boolean helper entities.",
         "participation_outside_scope": "Act, Off, and Force selections must be controlled outputs.",
         "invalid_rule": "Review the selected entities and fields. One or more choices are unavailable or do not match the required capability."
       }
@@ -133,8 +134,16 @@
   },
   "entity": {
     "sensor": {
-      "shadow_status": {
-        "name": "Controller status"
+      "workspace_status": {
+        "name": "Workspace status"
+      },
+      "rule_status": {
+        "name": "Rule status"
+      }
+    },
+    "switch": {
+      "rule_enabled": {
+        "name": "Enabled"
       }
     }
   }

@@ -91,18 +91,18 @@ For an occupied home, follow the
 install, restart, or pilot the integration without someone present to observe the
 house.
 
-### Auto Motion Lights v2 guarded pilot
+### Auto Motion Lights v2 live app
 
-The experimental `auto_motion_lights` integration and its Supervisor add-on are
-separate from Room Lighting. V2 is **default-unarmed** and includes a bounded
-command pilot for one explicitly confirmed rule: the lease lasts at most 15
-minutes, supports only lights, switches, and input booleans, and is forgotten on
-reload/restart or command failure. This is a supervised test surface, not a
-production replacement or a parity claim. The v2 files are not yet present on the
-public `main` branch, and the combined checkout is not a supported HACS v2 package;
-use the local install procedure for now. Follow the
-[v2 guarded-pilot deployment runbook](docs/V2_TEST_DEPLOYMENT.md), which preserves
-the existing component as the rollback boundary.
+The `auto_motion_lights` integration and its Supervisor app provide a separate,
+selector-first Hubitat-style motion-light controller. Each saved rule has a normal
+**Enabled** setting. Enabled rules immediately run their configured activation,
+turn-off, timer, blocker, manual-control, and direct button/device logic; disabled
+rules send no commands. Output commands are intentionally limited to lights,
+switches, and input-boolean helpers, and two enabled rules cannot claim the same
+output. The simulator never sends commands.
+
+Use the [Auto Motion Lights installation and test guide](docs/V2_TEST_DEPLOYMENT.md)
+for the current local Home Assistant OS package and first-rule walkthrough.
 
 ## First-time setup
 

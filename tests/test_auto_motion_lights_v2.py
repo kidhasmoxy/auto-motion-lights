@@ -1,4 +1,4 @@
-"""Contracts for the inert Auto Motion Lights v2 vertical slice."""
+"""Contracts for the Auto Motion Lights v2 integration."""
 
 from __future__ import annotations
 
@@ -50,13 +50,12 @@ from custom_components.auto_motion_lights.provenance import (
     classify_origin,
     origin_matches_policy,
 )
-from custom_components.auto_motion_lights.runtime import ShadowRule
-from custom_components.auto_motion_lights.sensor import AutoMotionLightsShadowSensor
+from custom_components.auto_motion_lights.sensor import AutoMotionLightsRuleSensor
 from tests.config_entry_helpers import install_config_entries
 
 
 @pytest.mark.asyncio
-async def test_workspace_is_singleton_and_permanently_shadow_only(
+async def test_workspace_is_singleton_and_stores_current_schema(
     hass: HomeAssistant,
 ) -> None:
     flow = AutoMotionLightsConfigFlow()
@@ -67,11 +66,7 @@ async def test_workspace_is_singleton_and_permanently_shadow_only(
 
     assert form["type"] is FlowResultType.FORM
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"] == {
-        const.CONF_SCHEMA_VERSION: 1,
-        const.CONF_SHADOW_ONLY: True,
-        const.CONF_COMMANDS_ENABLED: False,
-    }
+    assert result["data"] == {const.CONF_SCHEMA_VERSION: const.SCHEMA_VERSION}
 
 
 def test_selectors_filter_by_hubitat_equivalent_capability() -> None:
@@ -161,11 +156,11 @@ def test_participation_picker_contains_only_controlled_outputs() -> None:
 
 
 @pytest.mark.asyncio
-async def test_rule_flow_builds_complete_inert_configuration(
+async def test_rule_flow_builds_complete_live_configuration(
     hass: HomeAssistant,
 ) -> None:
     entry = ConfigEntry(
-        data={const.CONF_SHADOW_ONLY: True, const.CONF_COMMANDS_ENABLED: False},
+        data={const.CONF_SCHEMA_VERSION: const.SCHEMA_VERSION},
         discovery_keys=MappingProxyType({}),
         domain=const.DOMAIN,
         entry_id="aml-native-create",
@@ -191,7 +186,11 @@ async def test_rule_flow_builds_complete_inert_configuration(
     flow.context = {"source": "user"}
 
     controlled = await flow.async_step_user(
-        {const.CONF_NAME: "Kitchen", const.CONF_AREA_IDS: [area.id]}
+        {
+            const.CONF_NAME: "Kitchen",
+            const.CONF_ENABLED: True,
+            const.CONF_AREA_IDS: [area.id],
+        }
     )
     participation = await flow.async_step_controlled(
         {
@@ -247,8 +246,7 @@ async def test_rule_flow_builds_complete_inert_configuration(
     assert provenance["step_id"] == "provenance"
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["unique_id"] == result["data"][const.CONF_RULE_ID]
-    assert result["data"][const.CONF_SHADOW_ONLY] is True
-    assert result["data"][const.CONF_COMMANDS_ENABLED] is False
+    assert result["data"][const.CONF_ENABLED] is True
     assert result["data"][const.CONF_DO_NOT_ACTIVATE] is True
     assert result["data"][const.CONF_TURN_OFF_EVEN_IF_PARTIAL] is True
     assert result["data"][const.CONF_TURN_OFF_BLOCK_ON_ENTITIES] == [
@@ -287,7 +285,7 @@ async def test_native_rule_reconfigure_prefills_and_updates_the_same_subentry(
         }
     )
     entry = ConfigEntry(
-        data={const.CONF_SHADOW_ONLY: True, const.CONF_COMMANDS_ENABLED: False},
+        data={const.CONF_SCHEMA_VERSION: const.SCHEMA_VERSION},
         discovery_keys=MappingProxyType({}),
         domain=const.DOMAIN,
         entry_id="aml-native-reconfigure",
@@ -326,7 +324,11 @@ async def test_native_rule_reconfigure_prefills_and_updates_the_same_subentry(
     assert name_marker.description["suggested_value"] == "Kitchen"
 
     await flow.async_step_user(
-        {const.CONF_NAME: "Kitchen revised", const.CONF_AREA_IDS: [area.id]}
+        {
+            const.CONF_NAME: "Kitchen revised",
+            const.CONF_ENABLED: True,
+            const.CONF_AREA_IDS: [area.id],
+        }
     )
     await flow.async_step_controlled(
         {const.CONF_CONTROLLED_ENTITIES: ["light.kitchen"]}
@@ -362,7 +364,7 @@ async def test_native_rule_reconfigure_prefills_and_updates_the_same_subentry(
     assert updated.data[const.CONF_ACTIVATION_TRIGGERS] == [
         {"platform": "event", "event_type": "kitchen_motion"}
     ]
-    assert updated.data[const.CONF_COMMANDS_ENABLED] is False
+    assert updated.data[const.CONF_ENABLED] is True
 
 
 @pytest.mark.asyncio
@@ -372,7 +374,7 @@ async def test_rule_flow_rejects_unsupported_controlled_domains(
     flow = RuleSubentryFlow()
     flow.hass = hass
     flow.context = {"source": "user"}
-    await flow.async_step_user({const.CONF_NAME: "Unsafe"})
+    await flow.async_step_user({const.CONF_NAME: "Unsafe", const.CONF_ENABLED: True})
 
     result = await flow.async_step_controlled(
         {const.CONF_CONTROLLED_ENTITIES: ["sensor.temperature"]}
@@ -384,18 +386,20 @@ async def test_rule_flow_rejects_unsupported_controlled_domains(
     }
 
 
-def test_normalization_cannot_arm_a_rule() -> None:
+def test_normalization_respects_enabled_and_removes_legacy_pilot_markers() -> None:
     config = normalize_rule(
         {
             const.CONF_NAME: "Attempted active rule",
             const.CONF_CONTROLLED_ENTITIES: ["light.one"],
             const.CONF_ACTIVATE_ENTITIES: ["light.one", "light.outside_scope"],
-            const.CONF_COMMANDS_ENABLED: True,
-            const.CONF_SHADOW_ONLY: False,
+            const.CONF_ENABLED: False,
+            "commands_enabled": True,
+            "shadow_only": False,
         }
     )
-    assert config[const.CONF_COMMANDS_ENABLED] is False
-    assert config[const.CONF_SHADOW_ONLY] is True
+    assert config[const.CONF_ENABLED] is False
+    assert "commands_enabled" not in config
+    assert "shadow_only" not in config
     assert config[const.CONF_ACTIVATE_ENTITIES] == ["light.one"]
 
 
@@ -449,7 +453,7 @@ def test_normalization_accepts_and_stably_deduplicates_trigger_mappings() -> Non
     ]
 
 
-def test_shadow_sensor_counts_every_configured_mean() -> None:
+def test_rule_sensor_counts_every_configured_mean() -> None:
     configured = {
         const.CONF_CONTROLLED_ENTITIES: ["light.one"],
         const.CONF_ACTIVATION_MOTION_ENTITIES: ["binary_sensor.motion"],
@@ -460,8 +464,28 @@ def test_shadow_sensor_counts_every_configured_mean() -> None:
         const.CONF_TURN_OFF_PRESENCE_ENTITIES: ["person.someone"],
         const.CONF_TURN_OFF_SWITCH_OFF_ENTITIES: ["switch.wall"],
     }
-    rule = ShadowRule("subentry", "rule", normalize_rule(configured))
-    attributes = AutoMotionLightsShadowSensor(rule).extra_state_attributes
+    rule = SimpleNamespace(
+        rule_id="rule",
+        enabled=True,
+        config=normalize_rule(configured),
+        summary_payload=lambda: {
+            "timer_mode": "autonomous",
+            "autonomous_timers": True,
+            "total_records": 0,
+            "retained_records": 0,
+            "last_sequence": 0,
+            "last_event_id": None,
+            "last_observed_at": None,
+            "runtime_state": {},
+            "error_count": 0,
+            "last_error": None,
+        },
+    )
+    runtime = SimpleNamespace(
+        control_status=lambda: {"command_count": 0, "last_command_at": None}
+    )
+    entry = SimpleNamespace(entry_id="root")
+    attributes = AutoMotionLightsRuleSensor(entry, rule, runtime).extra_state_attributes
 
     assert attributes["activation_means"] == 4
     assert attributes["turn_off_means"] == 3
@@ -823,10 +847,7 @@ def test_timeline_simulator_exercises_delays_without_enabling_commands() -> None
     payload = _simulate_timeline(config, "hall-rule", inputs)
 
     assert payload["schema_version"] == 2
-    assert payload["safety"] == {
-        "effects_suppressed": True,
-        "commands_enabled": False,
-    }
+    assert payload["simulation"] == {"device_commands_sent": False}
     assert payload["transitions"][1]["decisions"] == []
     assert payload["transitions"][2]["decisions"][0]["operation"] == "activate"
     assert payload["final_state"]["logical_active"] is True

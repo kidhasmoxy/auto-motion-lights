@@ -1,4 +1,4 @@
-"""Shadow status sensors for Auto Motion Lights rules."""
+"""Workspace and per-rule status sensors for Auto Motion Lights."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import const
-from .runtime import AutoMotionLightsRuntime, LiveShadowRule, ShadowRule
+from .runtime import AutoMotionLightsRuntime, LiveShadowRule
 
 
 async def async_setup_entry(
@@ -19,50 +19,39 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Expose one read-only shadow status sensor per configured rule."""
+    """Expose the workspace immediately and one controller sensor per rule."""
 
     runtime: AutoMotionLightsRuntime = entry.runtime_data
+    async_add_entities([AutoMotionLightsWorkspaceSensor(entry, runtime)])
     for rule in runtime.rules.values():
         async_add_entities(
-            [AutoMotionLightsShadowSensor(rule, runtime=runtime)],
+            [AutoMotionLightsRuleSensor(entry, rule, runtime)],
             config_subentry_id=rule.subentry_id,
         )
 
 
-class AutoMotionLightsShadowSensor(SensorEntity):
-    """Expose reducer and guarded-pilot safety state in Home Assistant."""
+class AutoMotionLightsWorkspaceSensor(SensorEntity):
+    """Make the integration visible before the first rule is created."""
 
     _attr_has_entity_name = True
-    _attr_name = "Controller status"
-    _attr_icon = "mdi:motion-sensor-off"
+    _attr_name = "Status"
+    _attr_icon = "mdi:motion-sensor"
 
-    def __init__(
-        self,
-        rule: ShadowRule | LiveShadowRule,
-        *,
-        runtime: AutoMotionLightsRuntime | None = None,
-    ) -> None:
-        self._live_rule = rule if isinstance(rule, LiveShadowRule) else None
-        self._rule = rule.rule if self._live_rule is not None else rule
+    def __init__(self, entry: ConfigEntry, runtime: AutoMotionLightsRuntime) -> None:
         self._runtime = runtime
-        self._attr_unique_id = f"{rule.rule_id}_shadow_status"
+        self._attr_unique_id = f"{entry.entry_id}_workspace_status"
         self._attr_device_info = DeviceInfo(
             entry_type=DeviceEntryType.SERVICE,
-            identifiers={(const.DOMAIN, rule.rule_id)},
-            name=str(rule.config[const.CONF_NAME]),
-            manufacturer="Auto Motion Lights",
-            model="Shadow rule",
+            identifiers={(const.DOMAIN, entry.entry_id)},
+            name=const.NAME,
+            manufacturer=const.NAME,
+            model="Controller workspace",
             sw_version=const.VERSION,
         )
 
     async def async_added_to_hass(self) -> None:
-        """Refresh the entity after each retained live transition."""
-
         await super().async_added_to_hass()
-        if self._live_rule is not None:
-            self.async_on_remove(self._live_rule.add_observer(self._handle_update))
-        if self._runtime is not None:
-            self.async_on_remove(self._runtime.add_pilot_observer(self._handle_update))
+        self.async_on_remove(self._runtime.add_status_observer(self._handle_update))
 
     @callback
     def _handle_update(self) -> None:
@@ -70,38 +59,70 @@ class AutoMotionLightsShadowSensor(SensorEntity):
 
     @property
     def native_value(self) -> str:
-        if self._pilot_selected():
-            return "command_pilot_armed"
-        return "shadow_only"
+        status = self._runtime.control_status()
+        if int(status["rule_count"]) == 0:
+            return "ready"
+        if bool(status["commands_enabled"]):
+            return "active"
+        return "disabled"
 
-    def _pilot_status(self) -> dict[str, object]:
-        return self._runtime.pilot_status() if self._runtime is not None else {}
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return dict(self._runtime.control_status())
 
-    def _pilot_selected(self, pilot: dict[str, object] | None = None) -> bool:
-        current = pilot if pilot is not None else self._pilot_status()
-        return (
-            bool(current.get("armed")) and current.get("rule_id") == self._rule.rule_id
+
+class AutoMotionLightsRuleSensor(SensorEntity):
+    """Expose one rule's runtime and command status."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Controller status"
+    _attr_icon = "mdi:motion-sensor"
+
+    def __init__(
+        self,
+        entry: ConfigEntry,
+        rule: LiveShadowRule,
+        runtime: AutoMotionLightsRuntime,
+    ) -> None:
+        self._rule = rule
+        self._runtime = runtime
+        self._attr_unique_id = f"{rule.rule_id}_controller_status"
+        self._attr_device_info = DeviceInfo(
+            entry_type=DeviceEntryType.SERVICE,
+            identifiers={(const.DOMAIN, rule.rule_id)},
+            name=str(rule.config[const.CONF_NAME]),
+            manufacturer=const.NAME,
+            model="Motion-light controller",
+            sw_version=const.VERSION,
+            via_device=(const.DOMAIN, entry.entry_id),
         )
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(self._rule.add_observer(self._handle_update))
+        self.async_on_remove(self._runtime.add_status_observer(self._handle_update))
+
+    @callback
+    def _handle_update(self) -> None:
+        self.async_write_ha_state()
+
+    @property
+    def native_value(self) -> str:
+        if not self._rule.enabled:
+            return "disabled"
+        if self._rule.last_error:
+            return "error"
+        return "active"
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         config = self._rule.config
-        pilot = self._pilot_status()
-        pilot_selected = self._pilot_selected(pilot)
-        attributes: dict[str, Any] = {
+        summary = self._rule.summary_payload()
+        control = self._runtime.control_status()
+        return {
             "rule_id": self._rule.rule_id,
-            "commands_enabled": pilot_selected,
-            "reducer_effects_suppressed": True,
-            "command_pilot_armed": bool(pilot.get("armed")),
-            "command_pilot_selected": pilot_selected,
-            "command_pilot_rule_id": pilot.get("rule_id"),
-            "command_pilot_expires_at": (
-                pilot.get("expires_at") if pilot_selected else None
-            ),
-            "command_pilot_command_count": (
-                pilot.get("command_count", 0) if pilot_selected else 0
-            ),
-            "command_pilot_last_error": pilot.get("last_error"),
+            "enabled": self._rule.enabled,
+            "commands_enabled": self._rule.enabled,
             "controlled_entities": list(config[const.CONF_CONTROLLED_ENTITIES]),
             "activation_means": sum(
                 len(config[key])
@@ -127,21 +148,16 @@ class AutoMotionLightsShadowSensor(SensorEntity):
                     const.CONF_TURN_OFF_TRIGGERS,
                 )
             ),
+            "timer_mode": summary["timer_mode"],
+            "autonomous_timers": summary["autonomous_timers"],
+            "total_records": summary["total_records"],
+            "retained_records": summary["retained_records"],
+            "last_sequence": summary["last_sequence"],
+            "last_event_id": summary["last_event_id"],
+            "last_observed_at": summary["last_observed_at"],
+            "runtime_state": summary["runtime_state"],
+            "error_count": summary["error_count"],
+            "last_error": summary["last_error"],
+            "workspace_command_count": control["command_count"],
+            "workspace_last_command_at": control["last_command_at"],
         }
-        if self._live_rule is not None:
-            summary = self._live_rule.summary_payload()
-            attributes.update(
-                {
-                    "timer_mode": summary["timer_mode"],
-                    "autonomous_timers": summary["autonomous_timers"],
-                    "total_records": summary["total_records"],
-                    "retained_records": summary["retained_records"],
-                    "dropped_records": summary["dropped_records"],
-                    "last_sequence": summary["last_sequence"],
-                    "last_event_id": summary["last_event_id"],
-                    "last_observed_at": summary["last_observed_at"],
-                    "runtime_state": summary["runtime_state"],
-                    "effects_suppressed": True,
-                }
-            )
-        return attributes

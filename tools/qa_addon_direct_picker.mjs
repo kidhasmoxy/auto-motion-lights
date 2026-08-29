@@ -1,5 +1,5 @@
 /**
- * Exercise the add-on direct-input picker and guarded Command Pilot UI in a
+ * Exercise the add-on direct-input picker and live enabled-rule UI in a
  * real headless Chromium page.
  *
  * The script starts an in-memory Home Assistant Core API double and the real
@@ -84,45 +84,27 @@ function sendJson(response, status, body) {
 
 function createCoreDouble(observed) {
   let rules = [];
-  let pilotArmed = false;
-  let pilotRuleId = null;
-  let challengeSequence = 0;
-  const challenges = new Map();
-
-  function pilotPayload(includeRules) {
-    const selectedRule = rules.find((item) => item.rule_id === pilotRuleId);
-    const payload = {
+  function statusPayload() {
+    const enabled = rules.filter((item) => item.config.enabled !== false).length;
+    return {
       schema_version: 1,
-      command_dispatch_available: true,
-      mode: pilotArmed ? "command_pilot_armed" : "shadow_only",
-      pilot: {
-        armed: pilotArmed,
-        rule_id: pilotRuleId,
-        name: selectedRule?.name ?? null,
-        expires_at: pilotArmed ? "2026-08-29T20:15:00+00:00" : null,
+      control: {
+        mode: "live",
+        commands_enabled: enabled > 0,
+        enabled_rule_count: enabled,
+        disabled_rule_count: rules.length - enabled,
+        rule_count: rules.length,
         command_count: 0,
         last_error: null,
       },
-    };
-    if (!includeRules) return payload;
-    challenges.clear();
-    payload.rules = rules.map((rule) => {
-      const summary = {
+      rules: rules.map((rule) => ({
         rule_id: rule.rule_id,
         name: rule.name,
-        revision: rule.revision,
-        armed: pilotArmed && pilotRuleId === rule.rule_id,
-        arm_available: !pilotArmed,
-      };
-      if (!pilotArmed) {
-        const token = `browser-challenge-${++challengeSequence}`;
-        challenges.set(rule.rule_id, token);
-        summary.arm_challenge = token;
-        summary.arm_challenge_expires_in_seconds = 120;
-      }
-      return summary;
-    });
-    return payload;
+        enabled: rule.config.enabled !== false,
+        error_count: 0,
+        last_error: null,
+      })),
+    };
   }
 
   return createServer(async (request, response) => {
@@ -217,9 +199,9 @@ function createCoreDouble(observed) {
       }
       if (
         request.method === "GET" &&
-        url.pathname === "/auto_motion_lights/pilot"
+        url.pathname === "/auto_motion_lights/status"
       ) {
-        sendJson(response, 200, pilotPayload(true));
+        sendJson(response, 200, statusPayload());
         return;
       }
       if (
@@ -236,7 +218,7 @@ function createCoreDouble(observed) {
       ) {
         observed.create = body;
         const rule = {
-          rule_id: "kitchen-shadow",
+          rule_id: "kitchen-rule",
           name: body.draft.name,
           revision: "rule-revision-1",
           config: body.draft,
@@ -245,40 +227,6 @@ function createCoreDouble(observed) {
         };
         rules = [rule];
         sendJson(response, 201, { rule_id: rule.rule_id, rule });
-        return;
-      }
-      const pilotAction = url.pathname.match(
-        /^\/auto_motion_lights\/rules\/([A-Za-z0-9._-]+)\/pilot\/(arm|disarm)$/,
-      );
-      if (request.method === "POST" && pilotAction) {
-        const [, ruleId, action] = pilotAction;
-        const rule = rules.find((item) => item.rule_id === ruleId);
-        assert(rule, "pilot action selected an unknown rule");
-        if (action === "arm") {
-          assert(!pilotArmed, "pilot was armed twice");
-          assert(body.expected_revision === rule.revision, "wrong pilot revision");
-          assert(body.confirm_name === rule.name, "wrong pilot confirmation name");
-          assert(
-            body.arm_challenge === challenges.get(ruleId),
-            "wrong or stale pilot challenge",
-          );
-          assert(body.acknowledge_live_commands === true, "live command acknowledgement missing");
-          assert(
-            body.acknowledge_old_controller_disarmed === true,
-            "old controller acknowledgement missing",
-          );
-          assert(body.acknowledge_verified_backup === true, "backup acknowledgement missing");
-          observed.arm = body;
-          pilotArmed = true;
-          pilotRuleId = ruleId;
-          challenges.clear();
-        } else {
-          assert(body.confirm_disarm === true, "disarm confirmation missing");
-          observed.disarm = body;
-          pilotArmed = false;
-          pilotRuleId = null;
-        }
-        sendJson(response, 200, pilotPayload(false));
         return;
       }
       if (
@@ -622,7 +570,7 @@ async function main() {
     );
     await waitForBrowser(
       client,
-      `document.querySelector("#rule-select").value === "kitchen-shadow" &&
+      `document.querySelector("#rule-select").value === "kitchen-rule" &&
        document.querySelector("#direct-activation").textContent.includes("Kitchen Pico") &&
        document.querySelector("#direct-turn-off").textContent.includes("Kitchen Pico") &&
        !document.querySelector("#direct-input-repair").textContent`,
@@ -631,63 +579,12 @@ async function main() {
     progress("save and reload completed");
     await waitForBrowser(
       client,
-      `[...document.querySelectorAll("#pilot-rule option")].some((item) => item.value === "kitchen-shadow")`,
-      "the saved rule to appear in Command Pilot",
+      `document.querySelector("#controller-status").textContent.includes("Live control is active") &&
+       document.querySelector("#controller-enabled").textContent === "1" &&
+       document.querySelector("#rule-enabled").checked === true`,
+      "the enabled saved rule and live controller status",
     );
-    await evaluate(
-      client,
-      `(() => {
-        const rule = document.querySelector("#pilot-rule");
-        rule.value = "kitchen-shadow";
-        rule.dispatchEvent(new Event("change", { bubbles: true }));
-        const name = document.querySelector("#pilot-name");
-        name.value = "Kitchen picker QA";
-        name.dispatchEvent(new Event("input", { bubbles: true }));
-        for (const id of ["#pilot-ack-live", "#pilot-ack-old", "#pilot-ack-backup"]) {
-          const checkbox = document.querySelector(id);
-          checkbox.checked = true;
-          checkbox.dispatchEvent(new Event("input", { bubbles: true }));
-        }
-        return true;
-      })()`,
-    );
-    await waitForBrowser(
-      client,
-      `document.querySelector("#pilot-arm").disabled === false`,
-      "the fully acknowledged arm button",
-    );
-    await evaluate(client, `document.querySelector("#pilot-arm").click()`);
-    await waitFor(() => observed.arm, "the one browser-originated arm request");
-    await waitForBrowser(
-      client,
-      `document.querySelector("#pilot-status").textContent.includes("ARMED for Kitchen picker QA") &&
-       document.querySelector("#pilot-disarm").disabled === false &&
-       document.querySelector("#save").disabled === true`,
-      "armed status with emergency Disarm available",
-    );
-    progress("Command Pilot armed with Disarm available");
-    await evaluate(client, `document.querySelector("#pilot-disarm").click()`);
-    await waitFor(() => observed.disarm, "the one browser-originated disarm request");
-    await waitForBrowser(
-      client,
-      `document.querySelector("#pilot-status").textContent.includes("Unarmed") &&
-       document.querySelector("#pilot-disarm").disabled === true &&
-       document.querySelector("#save").disabled === false`,
-      "the Command Pilot to return to unarmed state",
-    );
-    progress("Command Pilot disarmed");
-    assert(
-      observed.filter(
-        (item) => item.method === "POST" && item.path.endsWith("/pilot/arm"),
-      ).length === 1,
-      "the UI retried or duplicated the arm request",
-    );
-    assert(
-      observed.filter(
-        (item) => item.method === "POST" && item.path.endsWith("/pilot/disarm"),
-      ).length === 1,
-      "the UI retried or duplicated the disarm request",
-    );
+    progress("enabled rule is live");
     assert(browserErrors.length === 0, `browser errors: ${browserErrors.join(" | ")}`);
 
     console.log(
@@ -702,9 +599,8 @@ async function main() {
             "validate",
             "save",
             "reload",
-            "pilot-arm",
-            "armed-disarm-available",
-            "pilot-disarm",
+            "enabled-rule-live",
+            "controller-status",
           ],
           direct_inputs: observed.create.direct_inputs,
           raw_trigger_config_exposed: false,

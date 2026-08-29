@@ -1,116 +1,60 @@
-# Auto Motion Lights add-on
+# Auto Motion Lights app
 
-This is the experimental Home Assistant Supervisor app for the Hubitat
-auto-motion-lights parity project. It starts **unarmed** and observation-only.
-An administrator may deliberately arm one saved rule for a maximum 15-minute
-Command Pilot lease after confirming the exact rule name, a verified backup,
-and that the old controller is disarmed. This is a supervised device-validation
-surface, not a production controller or a parity claim.
+This Home Assistant Supervisor app is the administrator-facing rule editor for
+the `auto_motion_lights` custom integration. The app uses Supervisor ingress and
+Home Assistant's own area, device, entity, and device-trigger catalogs, so users
+choose devices instead of editing configuration JSON.
 
-The app reads a sanitized, capability-filtered entity catalog from the new
-`auto_motion_lights` integration, edits selector-based shadow-rule drafts, and
-can run its pure shadow simulator. It can also display a bounded, manually
-refreshed history of real Home Assistant state changes observed by the passive
-shadow reducer. The native integration owns the separate, fail-closed command
-bridge; the app itself never calls Home Assistant services. The existing
-`room_lighting` integration remains untouched as the rollback boundary.
+Enabled saved rules are live. They can call only `turn_on` and `turn_off` for
+`light`, `switch`, and `input_boolean` entities selected by that rule. Disabled
+rules do not issue commands. The integration rejects enabled rules that share a
+controlled output, rechecks target availability and rule revision immediately
+before dispatch, serializes commands, and attaches exact Home Assistant command
+contexts so its own state reports are not mistaken for physical interaction.
 
-The manifest grants only `homeassistant_api`. No config, share, host, network,
-USB, privileged, or full-access mappings are requested. Supervisor ingress
-handles authentication; the server also accepts only Supervisor's ingress proxy
-or localhost health-check traffic. The Supervisor token stays on the server and
-is never sent to the browser. Every catalog/rule/simulation request forwards the
-Supervisor-authenticated user ID to the integration, which independently verifies
-that the actual ingress user is still a Home Assistant administrator.
+The app itself cannot proxy arbitrary Home Assistant service calls. It only
+forwards the allowlisted catalog, rule, direct-input, status, event-history, and
+simulation resources. The Supervisor token stays server-side, and Core
+independently verifies the ingress administrator identity.
 
-Available UI behavior in this slice:
+## What the page provides
 
-- browse outputs and sensors by Hubitat-style capability, area, and name;
-- retain unavailable or otherwise invalid prior selections in a repair lane;
-- create, validate, update, and delete shadow rules with revision checks;
-- inspect and repair shadow rules returned by the native Home Assistant API;
-- choose supported direct button/device inputs as Activate or Turn Off means;
-  other advanced Home Assistant trigger definitions and fields are preserved
-  without exposing a raw editor;
-- configure manual-turn-off lockout and manual-level override detection with an
-  explicit origin policy and per-light Activation level;
-- simulate state or level events with an explicit physical, dashboard/app, voice,
-  automation, Activator, digital, unknown, or controller origin;
-- build and run a plain-language timeline by queuing events, simulator-only
-  pause/latch changes, and clock advances to inspect ordered state, timer,
-  decision, and effect traces;
-- inspect independent pause, Activation-disabled, Turn-Off-disabled, manual-off,
-  and manual-level runtime state in plain-language results;
-- view a plain-language decision and an optional technical trace.
-- manually refresh recent real state-change and shadow timer observations without
-  polling or exposing raw Home Assistant event payloads.
-- arm exactly one eligible saved rule for a non-persistent 15-minute pilot, see
-  expiry/count/error status, and disarm it immediately from a persistent red
-  safety panel.
+- Normal create, edit, enable/disable, and delete controls for each rule.
+- Area-filtered output, motion, contact, illuminance, presence, switch, blocker,
+  and all-off selectors.
+- Per-output Act, Off, Force, and activation-brightness choices.
+- Motion, contact, presence, illuminance, switch-state, elapsed-time, delay, and
+  blocking behavior.
+- Direct Lutron, Z-Wave, and other Home Assistant device-trigger gestures as
+  independent Activate or Turn Off inputs.
+- Explicit physical-only or any-external policies for state-change inputs and
+  manual-control latches. Unknown provenance fails closed for physical-only.
+- A command-free simulator and timeline.
+- Current enabled-rule, command-count, and error status plus recent controller
+  events.
 
-Pause and latch rows affect only the current virtual replay. They do not change a
-saved rule. The only live-control endpoints are the exact pilot status, arm, and
-disarm resources described below.
+Direct button/device gestures prove that the gesture itself occurred at the
+device. They do not universally prove that a later light or switch state change
+was caused by that gesture. App, dashboard, voice, and automation changes remain
+separate provenance classes when Home Assistant supplies that context.
 
-The live observer schedules per-rule Home Assistant wake-ups for pending reducer
-deadlines. The reducer and simulator always emit inert proposals. Only the
-separate, explicitly armed pilot bridge can translate a selected rule's later
-proposals into `light`, `switch`, or `input_boolean` service calls. A private atomic checkpoint
-retains matching rules' logical state, manual latches, and named timer deadlines
-across a Home Assistant restart or clean reload. Current entity truth is always
-freshly seeded; live gates and recent history reset. Malformed or
-revision-mismatched rules start cold without blocking valid rules. Contextless
-device reports remain `Unknown` rather than being guessed to be physical. A
-generic Home Assistant user or parent context is displayed only as a derived
-causality hint because it does not prove dashboard, automation, voice, or physical
-control. Selected illuminance sensors also use Home Assistant's filtered
-same-value report listener. Their finite nonnegative lux values are visible in
-shadow history and match strict below-Activation and above-Turn-Off thresholds.
-Equality and repeated-report policy remain provisional pending paired evidence;
-static Home Assistant `event` and `device` triggers now attach in-process as
-direct shadow Activation or Turn Off inputs. State, numeric-state, time, sun,
-templated, and action-shaped configurations fail closed. Direct inputs never
-establish physical provenance for later entity state changes.
-
-Rule writes are limited to the documented `/auto_motion_lights/rules` resources;
-the proxy rejects query-string variants on rule reads and writes and only allows
-the documented catalog, direct-input picker (`/api/trigger-devices` and
-`/api/device-triggers`), events, rules, and simulator routes;
-the proxy cannot reach arbitrary Home Assistant services or actions. Its only
-mutating live-control routes are exact per-rule pilot arm/disarm resources. Core
-independently requires an administrator, a short-lived one-use challenge, the
-current rule revision/name, and all acknowledgements. Delete requires the exact
-rule name and current revision.
-
-## Local smoke test
-
-Set `AML_DEV_MODE=1` and `AML_DEV_USER_ID=qa-admin` only for local UI testing.
-Without that explicit development switch, localhost can reach `/health` but not
-the UI or APIs.
+## API surface
 
 ```text
-python server.py
-GET /health       -> 200
-GET /api/status   -> JSON with mode=command-pilot-capable and controller=default-unarmed
-GET /api/catalog  -> 503 outside Supervisor; filtered catalog when installed
-GET /api/trigger-devices?limit=100 -> filtered supported direct-input devices
-GET /api/device-triggers?device_id={id} -> revision-bound, presentation-only choices
-GET /api/rules    -> 503 outside Supervisor; full shadow rules and revisions when installed
-GET /api/events   -> bounded real-event shadow history when installed
-GET /api/pilot   -> current ephemeral pilot state and per-rule arm challenges
-POST /api/rules/validate -> validate a selector draft
-POST /api/rules  -> create a shadow rule
-PUT /api/rules/{id} -> update with expected_revision
-DELETE /api/rules/{id} -> delete with exact confirm_name and expected_revision
-POST /api/simulate -> pure shadow evaluation when installed
-POST /api/rules/{id}/pilot/arm -> exact, acknowledged one-rule pilot arm
-POST /api/rules/{id}/pilot/disarm -> immediate confirmed disarm and quiescence
-POST /anything-else -> 405; no arbitrary service/action proxy exists
+GET /health
+GET /api/status
+GET /api/controller-status
+GET /api/catalog
+GET /api/trigger-devices
+GET /api/device-triggers
+GET /api/rules
+GET /api/events
+POST /api/rules/validate
+POST /api/rules
+PUT /api/rules/{id}
+DELETE /api/rules/{id}
+POST /api/simulate
 ```
 
-From the repository root, `node tools/qa_addon_direct_picker.mjs` runs a real
-headless-Chrome round trip through area, device, gesture, validation, save,
-reload, pilot arm, visible emergency Disarm, and pilot disarm using a local Home
-Assistant API double. It requires an installed
-Chromium-family browser and never contacts or mutates a production Home Assistant
-instance.
+Any unlisted resource is rejected. See the repository's
+`docs/V2_TEST_DEPLOYMENT.md` for installation and a first-rule walkthrough.

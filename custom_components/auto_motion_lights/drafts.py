@@ -1,4 +1,4 @@
-"""Validated, revisioned shadow-rule drafts backed only by config subentries."""
+"""Validated, revisioned live-rule drafts backed by config subentries."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from .runtime import shadow_rule_from_subentry
 
 
 class RuleDraftError(ValueError):
-    """A user-correctable validation failure for a shadow-rule draft."""
+    """A user-correctable validation failure for a rule draft."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +73,7 @@ _ORIGIN_FIELDS = (
 _WRITABLE_FIELDS = frozenset(
     {
         const.CONF_NAME,
+        const.CONF_ENABLED,
         *_LIST_FIELDS,
         *_ORIGIN_FIELDS,
         const.CONF_TURN_OFF_DELAY,
@@ -89,8 +90,6 @@ _WRITABLE_FIELDS = frozenset(
         const.CONF_ACTIVATION_LEVELS,
         const.CONF_ACTIVATION_ILLUMINANCE_BELOW,
         const.CONF_TURN_OFF_ILLUMINANCE_ABOVE,
-        const.CONF_SHADOW_ONLY,
-        const.CONF_COMMANDS_ENABLED,
         const.CONF_SCHEMA_VERSION,
     }
 )
@@ -433,6 +432,37 @@ def _cross_rule_output_warnings(
     ]
 
 
+def _reject_enabled_output_overlap(
+    entry: ConfigEntry,
+    config: Mapping[str, Any],
+    *,
+    except_subentry_id: str | None,
+) -> None:
+    """Ensure one enabled rule is the sole controller for each selected output."""
+
+    if not bool(config.get(const.CONF_ENABLED, True)):
+        return
+    selected = set(config.get(const.CONF_CONTROLLED_ENTITIES, []))
+    conflicts: set[str] = set()
+    for subentry in entry.subentries.values():
+        if (
+            subentry.subentry_type != const.SUBENTRY_TYPE_RULE
+            or subentry.subentry_id == except_subentry_id
+        ):
+            continue
+        other = shadow_rule_from_subentry(subentry)
+        if not bool(other.config.get(const.CONF_ENABLED, True)):
+            continue
+        conflicts.update(
+            selected & set(other.config.get(const.CONF_CONTROLLED_ENTITIES, []))
+        )
+    if conflicts:
+        raise RuleDraftError(
+            "Enabled rules cannot share controlled outputs: "
+            + ", ".join(sorted(conflicts))
+        )
+
+
 def _rule_warnings(
     hass: HomeAssistant,
     config: Mapping[str, Any],
@@ -465,6 +495,9 @@ def validate_rule_draft(
     if unknown:
         raise RuleDraftError(f"Unsupported rule field: {sorted(unknown)[0]}")
     data = dict(raw)
+    if const.CONF_ENABLED in data and not isinstance(data[const.CONF_ENABLED], bool):
+        raise RuleDraftError(f"{const.CONF_ENABLED} must be true or false")
+    data.setdefault(const.CONF_ENABLED, True)
     data[const.CONF_NAME] = _validate_name(
         entry, data.get(const.CONF_NAME), except_subentry_id=except_subentry_id
     )
@@ -492,7 +525,7 @@ def validate_rule_draft(
     if except_subentry_id is not None:
         subentry = entry.subentries.get(except_subentry_id)
         if subentry is None or subentry.subentry_type != const.SUBENTRY_TYPE_RULE:
-            raise RuleDraftError("Unknown shadow rule")
+            raise RuleDraftError("Unknown rule")
         retained_entity_ids = _configured_entity_ids(subentry)
     _reject_new_missing_entities(hass, data, retained_entity_ids=retained_entity_ids)
 
@@ -646,6 +679,7 @@ def validate_rule_draft(
             raise RuleDraftError(f"Unsupported origin policy for {field}")
 
     config = normalize_rule(data)
+    _reject_enabled_output_overlap(entry, config, except_subentry_id=except_subentry_id)
     return ValidatedRuleDraft(
         config=config,
         warnings=_rule_warnings(
@@ -690,14 +724,17 @@ def rule_payload(
             entry=entry,
             except_subentry_id=shadow_rule.subentry_id,
         ),
-        "safety": {"shadow_only": True, "commands_enabled": False},
+        "control": {
+            "enabled": bool(shadow_rule.config[const.CONF_ENABLED]),
+            "commands_enabled": bool(shadow_rule.config[const.CONF_ENABLED]),
+        },
     }
 
 
 def create_rule_subentry(
     hass: HomeAssistant, entry: ConfigEntry, config: Mapping[str, Any]
 ) -> ConfigSubentry:
-    """Persist a validated inert rule through Home Assistant's config-entry API."""
+    """Persist a validated rule through Home Assistant's config-entry API."""
 
     data = normalize_rule(config)
     rule_id = uuid4().hex
@@ -709,7 +746,7 @@ def create_rule_subentry(
         unique_id=rule_id,
     )
     if not hass.config_entries.async_add_subentry(entry, subentry):
-        raise RuntimeError("Home Assistant could not create the shadow rule")
+        raise RuntimeError("Home Assistant could not create the rule")
     return subentry
 
 
@@ -719,14 +756,14 @@ def update_rule_subentry(
     subentry: ConfigSubentry,
     config: Mapping[str, Any],
 ) -> ConfigSubentry:
-    """Persist a validated inert edit through Home Assistant's config-entry API."""
+    """Persist a validated edit through Home Assistant's config-entry API."""
 
     data = normalize_rule(config)
     data[const.CONF_RULE_ID] = str(subentry.unique_id or subentry.subentry_id)
     if not hass.config_entries.async_update_subentry(
         entry, subentry, data=MappingProxyType(data), title=str(data[const.CONF_NAME])
     ):
-        raise RuntimeError("Home Assistant could not update the shadow rule")
+        raise RuntimeError("Home Assistant could not update the rule")
     return entry.subentries[subentry.subentry_id]
 
 
@@ -736,4 +773,4 @@ def remove_rule_subentry(
     """Delete exactly one confirmed subentry through Home Assistant's API."""
 
     if not hass.config_entries.async_remove_subentry(entry, subentry.subentry_id):
-        raise RuntimeError("Home Assistant could not delete the shadow rule")
+        raise RuntimeError("Home Assistant could not delete the rule")

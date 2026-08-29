@@ -4,13 +4,14 @@ from __future__ import annotations
 
 DOMAIN = "auto_motion_lights"
 NAME = "Auto Motion Lights"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 ROOT_UNIQUE_ID = "auto_motion_lights_workspace"
 SUBENTRY_TYPE_RULE = "rule"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 CONF_NAME = "name"
+CONF_ENABLED = "enabled"
 CONF_AREA_IDS = "area_ids"
 CONF_CONTROLLED_ENTITIES = "controlled_entities"
 CONF_ACTIVATE_ENTITIES = "activate_entities"
@@ -59,8 +60,6 @@ CONF_MANUAL_LEVEL_ORIGIN = "manual_level_origin"
 CONF_MANUAL_LEVEL_OVERRIDE = "manual_level_override"
 CONF_ACTIVATION_LEVELS = "activation_levels"
 
-CONF_SHADOW_ONLY = "shadow_only"
-CONF_COMMANDS_ENABLED = "commands_enabled"
 CONF_SCHEMA_VERSION = "schema_version"
 CONF_RULE_ID = "rule_id"
 
@@ -72,7 +71,7 @@ ELAPSED_FROM_FIRST = "first"
 ELAPSED_FROM_LAST = "last"
 ELAPSED_FROM_OPTIONS = [ELAPSED_FROM_FIRST, ELAPSED_FROM_LAST]
 
-CONTROLLED_DOMAINS = ["light", "switch", "input_boolean", "cover", "button"]
+CONTROLLED_DOMAINS = ["light", "switch", "input_boolean"]
 STATEFUL_DOMAINS = ["switch", "input_boolean", "light"]
 MOTION_DEVICE_CLASSES = ["motion", "occupancy"]
 CONTACT_DEVICE_CLASSES = ["door", "garage_door", "opening", "window"]

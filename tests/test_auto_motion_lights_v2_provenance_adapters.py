@@ -232,7 +232,7 @@ def test_registry_rejects_ambiguous_or_unsafe_registration() -> None:
 
 def _entry(config: dict[str, object]) -> ConfigEntry:
     return ConfigEntry(
-        data={const.CONF_SHADOW_ONLY: True, const.CONF_COMMANDS_ENABLED: False},
+        data={const.CONF_SCHEMA_VERSION: const.SCHEMA_VERSION},
         discovery_keys=MappingProxyType({}),
         domain=const.DOMAIN,
         entry_id="live-root",

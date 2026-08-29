@@ -1,4 +1,4 @@
-"""Live shadow runtime for the v2 reducer, including autonomous deadlines."""
+"""Live Auto Motion Lights runtime with autonomous deadlines and device commands."""
 
 from __future__ import annotations
 
@@ -32,11 +32,9 @@ from homeassistant.helpers.storage import Store
 
 from . import const
 from .commands import (
-    ArmValidationError,
     CommandCancelledError,
     CommandSpec,
     SerializedCommandWorker,
-    TestControlGate,
     state_matches_target,
     translate_operation_proposal,
 )
@@ -67,9 +65,8 @@ _STORE_VERSION: Final = 1
 _SAVE_DELAY: Final = 5
 _BACKWARD_CLOCK_TOLERANCE: Final = timedelta(minutes=5)
 _RESTORE_STATUS_LIMIT: Final = 100
-_PILOT_TTL_SECONDS: Final = 15 * 60
-_PILOT_ERROR_LIMIT: Final = 256
-_PILOT_COUNT_LIMIT: Final = 1_000_000_000
+_COMMAND_ERROR_LIMIT: Final = 256
+_COMMAND_COUNT_LIMIT: Final = 1_000_000_000
 _KNOWN_TIMER_MEANS: Final = frozenset(
     {
         "contact_closed",
@@ -116,12 +113,12 @@ _OFF_TIMER_MEANS: Final = frozenset(
         "switch_off",
     }
 )
-_TIMER_MODE: Final = "autonomous_shadow"
+_TIMER_MODE: Final = "autonomous"
 _LIMITATIONS: Final[tuple[str, ...]] = (
-    "Reducer effects remain inert; only one explicitly armed, 15-minute pilot "
-    "bridge can translate supported operations into device service calls.",
+    "The reducer remains pure; enabled saved rules translate only validated "
+    "activate and turn-off operations into bounded device service calls.",
     "Selected logical state, manual latches, and named timers survive a clean "
-    "reload; event history and live control gates do not.",
+    "reload; event history and in-flight command queues do not.",
     "Unmatched Home Assistant events remain Unknown and are never guessed to be "
     "physical or internal; controller provenance requires an exact pending "
     "command context or parent ID.",
@@ -207,7 +204,7 @@ def _timer_contract_valid(
 
 @dataclass(frozen=True, slots=True)
 class ShadowRule:
-    """One normalized rule definition that cannot dispatch device commands."""
+    """One immutable normalized rule definition."""
 
     subentry_id: str
     rule_id: str
@@ -241,7 +238,7 @@ class LiveShadowClock:
 
 @dataclass(frozen=True, slots=True)
 class ShadowTransitionRecord:
-    """One bounded, JSON-safe observation of a live reducer transition."""
+    """One bounded, JSON-safe observation of a live rule transition."""
 
     sequence: int
     event_id: str
@@ -510,7 +507,7 @@ def _timer_payload(
         "new_level_pct": None,
         "origin": "controller",
         "origin_confidence": "explicit",
-        "origin_evidence": ["Auto Motion Lights shadow timer callback"],
+        "origin_evidence": ["Auto Motion Lights timer callback"],
         "timer_name": timer_name,
         "generation": generation,
         "deadline": deadline,
@@ -568,6 +565,12 @@ class LiveShadowRule:
         return self.rule.config
 
     @property
+    def enabled(self) -> bool:
+        """Return whether this saved rule is allowed to command its outputs."""
+
+        return bool(self.config.get(const.CONF_ENABLED, True))
+
+    @property
     def last_record(self) -> ShadowTransitionRecord | None:
         return self._records[-1] if self._records else None
 
@@ -592,7 +595,7 @@ class LiveShadowRule:
         observed_at: str,
         input_payload: dict[str, Any] | None = None,
     ) -> ShadowTransitionRecord | None:
-        """Reduce and retain one input without executing any proposed effect."""
+        """Reduce and retain one input; the runtime executes valid operations later."""
 
         if self._stopped:
             return None
@@ -616,6 +619,7 @@ class LiveShadowRule:
             effects=tuple(item.as_dict() for item in transition.effects),
             runtime_state=_compact_runtime_state(self.state),
             due_lateness=_due_lateness(transition, self.state.now),
+            commands_enabled=self.enabled,
         )
         if len(self._records) == self._history_limit:
             self._dropped_records += 1
@@ -640,10 +644,10 @@ class LiveShadowRule:
                 continue
 
     def cold_reset(self, state: ShadowRuntimeState) -> None:
-        """Replace live state after an explicit pilot arm and refresh observers."""
+        """Replace live state after an explicit runtime reset and refresh observers."""
 
         if self._stopped:
-            raise RuntimeError("Cannot reset a stopped shadow rule")
+            raise RuntimeError("Cannot reset a stopped rule")
         self.state = state
         for observer in tuple(self._observers):
             try:
@@ -678,9 +682,10 @@ class LiveShadowRule:
             ),
             "error_count": self.error_count,
             "last_error": self.last_error,
-            "safety": {
-                "reducer_effects_suppressed": True,
-                "reducer_commands_enabled": False,
+            "enabled": self.enabled,
+            "control": {
+                "reducer_is_pure": True,
+                "live_commands_enabled": self.enabled,
             },
         }
 
@@ -694,7 +699,7 @@ class LiveShadowRule:
 
 
 class AutoMotionLightsRuntime:
-    """Indexed listener, deadline scheduler, and per-rule shadow state owner."""
+    """Indexed listener, deadline scheduler, and live per-rule controller."""
 
     def __init__(
         self,
@@ -706,7 +711,6 @@ class AutoMotionLightsRuntime:
         wall_now: Callable[[], datetime] | None = None,
         store: Store[dict[str, Any]] | None = None,
         provenance_adapters: ProvenanceAdapterRegistry | None = None,
-        pilot_ttl_seconds: float = _PILOT_TTL_SECONDS,
     ) -> None:
         self.hass = hass
         self.entry_id = entry_id
@@ -736,26 +740,15 @@ class AutoMotionLightsRuntime:
         self._next_timer = 0
         self._next_timer_token = 0
         self._scheduled: dict[str, _ScheduledDeadline] = {}
-        self._pilot_ttl_seconds = float(pilot_ttl_seconds)
-        self._pilot_gate = TestControlGate(
-            clock=self.clock.monotonic,
-            ttl=self._pilot_ttl_seconds,
-            expiry_callback=self._pilot_gate_expired,
-        )
-        self._pilot_worker = SerializedCommandWorker(
-            self._pilot_gate,
+        self._command_worker = SerializedCommandWorker(
             self._async_call_service,
-            command_preflight=self._pilot_command_preflight,
+            command_preflight=self._command_preflight,
         )
-        self._pilot_expiry_cancel: Callable[[], None] | None = None
-        self._pilot_arm_sequence: int | None = None
-        self._pilot_armed_at: datetime | None = None
-        self._pilot_expires_at: datetime | None = None
-        self._pilot_command_count = 0
-        self._pilot_last_command_at: datetime | None = None
-        self._pilot_last_error: str | None = None
-        self._pilot_last_error_at: datetime | None = None
-        self._pilot_observers: set[Callable[[], None]] = set()
+        self._command_count = 0
+        self._last_command_at: datetime | None = None
+        self._last_command_error: str | None = None
+        self._last_command_error_at: datetime | None = None
+        self._status_observers: set[Callable[[], None]] = set()
         self._stopped = False
 
     @classmethod
@@ -768,7 +761,6 @@ class AutoMotionLightsRuntime:
         wall_now: Callable[[], datetime] | None = None,
         store: Store[dict[str, Any]] | None = None,
         provenance_adapters: ProvenanceAdapterRegistry | None = None,
-        pilot_ttl_seconds: float = _PILOT_TTL_SECONDS,
     ) -> AutoMotionLightsRuntime:
         """Build cold per-rule state and seed current entity truth."""
 
@@ -777,14 +769,26 @@ class AutoMotionLightsRuntime:
             if subentry.subentry_type == const.SUBENTRY_TYPE_RULE:
                 definitions.append(shadow_rule_from_subentry(subentry))
         definitions.sort(key=lambda item: item.rule_id)
+        enabled_owners: dict[str, str] = {}
+        for rule in definitions:
+            if not bool(rule.config.get(const.CONF_ENABLED, True)):
+                continue
+            for entity_id in rule.config[const.CONF_CONTROLLED_ENTITIES]:
+                if owner := enabled_owners.get(entity_id):
+                    raise ValueError(
+                        f"Enabled rules {owner} and {rule.rule_id} both control "
+                        f"{entity_id}"
+                    )
+                enabled_owners[entity_id] = rule.rule_id
         rules: dict[str, LiveShadowRule] = {}
         for rule in definitions:
             entities = live_input_entities(rule.config)
             initial_state = ShadowRuntimeState(
+                paused=not bool(rule.config.get(const.CONF_ENABLED, True)),
                 entity_states={
                     entity_id: _state_value(hass.states.get(entity_id))
                     for entity_id in entities
-                }
+                },
             )
             rules[rule.rule_id] = LiveShadowRule(rule, initial_state)
         return cls(
@@ -795,7 +799,6 @@ class AutoMotionLightsRuntime:
             wall_now=wall_now,
             store=store,
             provenance_adapters=provenance_adapters,
-            pilot_ttl_seconds=pilot_ttl_seconds,
         )
 
     @classmethod
@@ -808,7 +811,6 @@ class AutoMotionLightsRuntime:
         wall_now: Callable[[], datetime] | None = None,
         store: Store[dict[str, Any]] | None = None,
         provenance_adapters: ProvenanceAdapterRegistry | None = None,
-        pilot_ttl_seconds: float = _PILOT_TTL_SECONDS,
     ) -> AutoMotionLightsRuntime:
         """Build a runtime, then restore its private atomic checkpoint."""
 
@@ -826,7 +828,6 @@ class AutoMotionLightsRuntime:
             wall_now=wall_now,
             store=runtime_store,
             provenance_adapters=provenance_adapters,
-            pilot_ttl_seconds=pilot_ttl_seconds,
         )
         try:
             stored = await runtime_store.async_load()
@@ -844,8 +845,8 @@ class AutoMotionLightsRuntime:
         runtime._restore(stored)
         return runtime
 
-    def _pilot_snapshot(self, rule: LiveShadowRule) -> dict[str, object]:
-        """Return the exact current rule snapshot accepted by the arm gate."""
+    def _rule_snapshot(self, rule: LiveShadowRule) -> dict[str, object]:
+        """Return the exact saved rule revision used for command translation."""
 
         return {
             "rule_id": rule.rule_id,
@@ -854,158 +855,67 @@ class AutoMotionLightsRuntime:
             "config": rule.config,
         }
 
-    def pilot_status(self) -> dict[str, object]:
-        """Return bounded ephemeral pilot status without executable state."""
+    def control_status(self) -> dict[str, object]:
+        """Return bounded live-control status without executable state."""
 
-        status = self._pilot_gate.status()
-        status.update(
-            {
-                "ttl_seconds": self._pilot_ttl_seconds,
-                "armed_at": (
-                    self._pilot_armed_at.isoformat()
-                    if self._pilot_gate.armed and self._pilot_armed_at is not None
-                    else None
-                ),
-                "expires_at": (
-                    self._pilot_expires_at.isoformat()
-                    if self._pilot_gate.armed and self._pilot_expires_at is not None
-                    else None
-                ),
-                "command_count": self._pilot_command_count,
-                "last_command_at": (
-                    self._pilot_last_command_at.isoformat()
-                    if self._pilot_last_command_at is not None
-                    else None
-                ),
-                "last_error": self._pilot_last_error,
-                "last_error_at": (
-                    self._pilot_last_error_at.isoformat()
-                    if self._pilot_last_error_at is not None
-                    else None
-                ),
-                "pending_origin_expectations": (
-                    self._pilot_worker.origin_tracker.pending_count
-                ),
-            }
-        )
-        return status
+        enabled = sum(1 for rule in self.rules.values() if rule.enabled)
+        return {
+            "mode": "live",
+            "commands_enabled": enabled > 0,
+            "enabled_rule_count": enabled,
+            "disabled_rule_count": len(self.rules) - enabled,
+            "rule_count": len(self.rules),
+            "command_count": self._command_count,
+            "last_command_at": (
+                self._last_command_at.isoformat()
+                if self._last_command_at is not None
+                else None
+            ),
+            "last_error": self._last_command_error,
+            "last_error_at": (
+                self._last_command_error_at.isoformat()
+                if self._last_command_error_at is not None
+                else None
+            ),
+            "pending_origin_expectations": (
+                self._command_worker.origin_tracker.pending_count
+            ),
+        }
 
-    def add_pilot_observer(self, observer: Callable[[], None]) -> Callable[[], None]:
-        """Subscribe a status entity to command-pilot state changes."""
+    def add_status_observer(self, observer: Callable[[], None]) -> Callable[[], None]:
+        """Subscribe an entity to runtime command-status changes."""
 
         if self._stopped:
             return lambda: None
-        self._pilot_observers.add(observer)
+        self._status_observers.add(observer)
 
         def remove() -> None:
-            self._pilot_observers.discard(observer)
+            self._status_observers.discard(observer)
 
         return remove
 
-    def _notify_pilot_observers(self) -> None:
-        for observer in tuple(self._pilot_observers):
+    def _notify_status_observers(self) -> None:
+        for observer in tuple(self._status_observers):
             try:
                 observer()
             except Exception:
                 continue
-
-    def arm_pilot(
-        self,
-        rule_id: str,
-        expected_revision: str,
-        confirm_name: str,
-        confirmed: bool,
-    ) -> dict[str, object]:
-        """Cold-reset and arm exactly one current rule for at most 15 minutes."""
-
-        if self._stopped:
-            raise ArmValidationError("The runtime is stopped")
-        rule = self.rules.get(rule_id)
-        if rule is None:
-            raise ArmValidationError("Unknown pilot rule")
-        snapshot = self._pilot_snapshot(rule)
-        other_snapshots = [
-            self._pilot_snapshot(other)
-            for other in self.rules.values()
-            if other.rule_id != rule_id
-        ]
-        lease = self._pilot_gate.arm(
-            snapshot,
-            rule_id=rule_id,
-            revision=expected_revision,
-            confirm_name=confirm_name,
-            confirmed=confirmed,
-            other_rule_snapshots=other_snapshots,
-            entity_lookup=self.hass.states.get,
-        )
-        existing = self._scheduled.pop(rule_id, None)
-        if existing is not None:
-            existing.cancel()
-        reducer_now = self.clock.now()
-        rule.cold_reset(
-            ShadowRuntimeState(
-                now=reducer_now,
-                entity_states={
-                    entity_id: _state_value(self.hass.states.get(entity_id))
-                    for entity_id in live_input_entities(rule.config)
-                },
-            )
-        )
-        self._pilot_arm_sequence = self._next_sequence
-        armed_at = self._wall_now().astimezone(UTC)
-        self._pilot_armed_at = armed_at
-        self._pilot_expires_at = armed_at + timedelta(seconds=self._pilot_ttl_seconds)
-        self._pilot_command_count = 0
-        self._pilot_last_command_at = None
-        self._pilot_last_error = None
-        self._pilot_last_error_at = None
-
-        @callback
-        def expire_pilot(_scheduled_at: datetime) -> None:
-            if not self._pilot_gate.is_current(lease):
-                return
-            self._pilot_expiry_cancel = None
-            self._automatic_disarm_pilot("pilot_expired")
-
-        try:
-            self._pilot_expiry_cancel = async_call_later(
-                self.hass, self._pilot_ttl_seconds, expire_pilot
-            )
-        except Exception as err:
-            self._automatic_disarm_pilot("pilot_expiry_schedule_failed")
-            self._record_pilot_error(err)
-            raise ArmValidationError("Pilot expiry could not be scheduled") from err
-        self._request_save()
-        if not self._pilot_gate.is_current(lease):
-            raise ArmValidationError("Pilot arm lease was invalidated during setup")
-        self._notify_pilot_observers()
-        return self.pilot_status()
-
-    async def async_disarm_pilot(
-        self, reason: str = "explicit_disarm"
-    ) -> dict[str, object]:
-        """Invalidate, then await queued and in-flight command quiescence."""
-
-        self._cancel_pilot_expiry()
-        self._pilot_arm_sequence = None
-        self._pilot_armed_at = None
-        self._pilot_expires_at = None
-        self._pilot_worker.begin_quiesce(reason)
-        self._notify_pilot_observers()
-        await self._pilot_worker.wait_quiescent()
-        return self.pilot_status()
 
     async def _async_call_service(self, *args: object, **kwargs: object) -> object:
         """Resolve the live service registry only when the worker issues a call."""
 
         return await self.hass.services.async_call(*args, **kwargs)
 
-    def _pilot_command_preflight(self, command: CommandSpec) -> bool:
-        """Recheck availability and skip an already-set non-force target."""
+    def _command_preflight(self, command: CommandSpec) -> bool:
+        """Recheck rule identity, availability, and already-set targets."""
 
         rule = self.rules.get(command.rule_id)
         if rule is None:
-            raise RuntimeError("Armed rule disappeared before command dispatch")
+            raise RuntimeError("Rule disappeared before command dispatch")
+        if not rule.enabled:
+            raise CommandCancelledError("Rule was disabled before command dispatch")
+        if command.revision != _config_revision(rule.config):
+            raise CommandCancelledError("Rule changed before command dispatch")
         current = self.hass.states.get(command.entity_id)
         if current is None or current.state in {"unknown", "unavailable"}:
             raise RuntimeError(
@@ -1017,101 +927,57 @@ class AutoMotionLightsRuntime:
         )
         return forced or not state_matches_target(current, command.expected_target)
 
-    def _submit_pilot_operations(
+    def _submit_operations(
         self, rule: LiveShadowRule, record: ShadowTransitionRecord | None
     ) -> None:
-        """Queue only post-arm operation proposals from the selected rule."""
+        """Queue validated operation proposals for an enabled saved rule."""
 
-        lease = self._pilot_gate.lease
-        if (
-            record is None
-            or lease is None
-            or rule.rule_id != lease.rule_id
-            or self._pilot_arm_sequence is None
-            or record.sequence <= self._pilot_arm_sequence
-        ):
+        if record is None or not rule.enabled or self._stopped:
             return
-        snapshot = self._pilot_snapshot(rule)
+        snapshot = self._rule_snapshot(rule)
         for effect in record.effects:
             if effect.get("kind") != "operation":
                 continue
             try:
-                commands = translate_operation_proposal(effect, snapshot, lease)
-                future = self._pilot_worker.submit(lease, commands)
+                commands = translate_operation_proposal(effect, snapshot)
+                future = self._command_worker.submit(commands)
             except CommandCancelledError:
                 return
             except Exception as err:
-                self._record_pilot_error(err)
-                self._automatic_disarm_pilot("pilot_proposal_rejected")
+                self._record_command_error(rule, err)
                 return
-            future.add_done_callback(self._pilot_batch_done)
+            future.add_done_callback(
+                lambda completed, owner=rule: self._command_batch_done(owner, completed)
+            )
 
-    def _pilot_batch_done(self, future: asyncio.Future[tuple[object, ...]]) -> None:
-        """Consume every worker result and retain only bounded pilot diagnostics."""
+    def _command_batch_done(
+        self,
+        rule: LiveShadowRule,
+        future: asyncio.Future[tuple[object, ...]],
+    ) -> None:
+        """Consume every worker result and retain bounded diagnostics."""
 
         try:
             results = future.result()
         except CommandCancelledError:
             return
         except Exception as err:
-            self._record_pilot_error(err)
-            self._automatic_disarm_pilot(
-                self._pilot_gate.last_disarm_reason,
-                gate_already_disarmed=True,
-            )
+            self._record_command_error(rule, err)
             return
         if not results:
             return
-        self._pilot_command_count = min(
-            _PILOT_COUNT_LIMIT, self._pilot_command_count + len(results)
+        self._command_count = min(
+            _COMMAND_COUNT_LIMIT, self._command_count + len(results)
         )
-        self._pilot_last_command_at = self._wall_now().astimezone(UTC)
-        self._notify_pilot_observers()
+        self._last_command_at = self._wall_now().astimezone(UTC)
+        self._notify_status_observers()
 
-    def _record_pilot_error(self, err: BaseException) -> None:
+    def _record_command_error(self, rule: LiveShadowRule, err: BaseException) -> None:
         text = f"{type(err).__name__}: {err}"
-        self._pilot_last_error = text[:_PILOT_ERROR_LIMIT]
-        self._pilot_last_error_at = self._wall_now().astimezone(UTC)
-        self._notify_pilot_observers()
-
-    def _cancel_pilot_expiry(self) -> None:
-        cancel = self._pilot_expiry_cancel
-        self._pilot_expiry_cancel = None
-        if cancel is not None:
-            try:
-                cancel()
-            except Exception:
-                pass
-
-    def _pilot_gate_expired(self, reason: str) -> None:
-        """Finish a monotonic gate expiry even when its timer callback was delayed."""
-
-        self._automatic_disarm_pilot(reason, gate_already_disarmed=True)
-
-    def _automatic_disarm_pilot(
-        self, reason: str, *, gate_already_disarmed: bool = False
-    ) -> None:
-        """Quiesce an automatic disarm and await idle in the background."""
-
-        self._cancel_pilot_expiry()
-        self._pilot_worker.begin_quiesce(
-            reason, gate_already_disarmed=gate_already_disarmed
-        )
-        self._pilot_arm_sequence = None
-        self._pilot_armed_at = None
-        self._pilot_expires_at = None
-        self._notify_pilot_observers()
-        task = self.hass.async_create_task(
-            self._pilot_worker.wait_quiescent(),
-            f"auto_motion_lights pilot quiesce: {reason}",
-        )
-        task.add_done_callback(self._pilot_quiesce_done)
-
-    def _pilot_quiesce_done(self, task: asyncio.Task[None]) -> None:
-        try:
-            task.result()
-        except Exception as err:
-            self._record_pilot_error(err)
+        self._last_command_error = text[:_COMMAND_ERROR_LIMIT]
+        self._last_command_error_at = self._wall_now().astimezone(UTC)
+        rule.record_error(err if isinstance(err, Exception) else RuntimeError(text))
+        self._notify_status_observers()
 
     def _reseed_entity_truth(self) -> None:
         """Refresh tracked truth after storage I/O and immediately before restore."""
@@ -1312,7 +1178,7 @@ class AutoMotionLightsRuntime:
         rule.state.timer_generations = generations
         rule.state.timers = restored_timers
         rule.state.motion_stay_started_at = stay_start
-        rule.state.paused = False
+        rule.state.paused = not rule.enabled
         rule.state.activation_disabled = False
         rule.state.off_disabled = False
         return {
@@ -1654,7 +1520,7 @@ class AutoMotionLightsRuntime:
                     "state_provenance_established": False,
                 },
             )
-            self._submit_pilot_operations(rule, record)
+            self._submit_operations(rule, record)
             self._reschedule_rule(rule)
             self._request_save()
         except Exception as err:
@@ -1719,7 +1585,7 @@ class AutoMotionLightsRuntime:
                     event_id=event_id,
                     observed_at=observed_at,
                 )
-                self._submit_pilot_operations(rule, record)
+                self._submit_operations(rule, record)
                 self._reschedule_rule(rule)
                 self._request_save()
             except Exception as err:
@@ -1734,7 +1600,7 @@ class AutoMotionLightsRuntime:
         state = event.data.get("new_state")
         if not isinstance(entity_id, str) or not isinstance(state, State):
             return None
-        return self._pilot_worker.origin_tracker.controller_origin(
+        return self._command_worker.origin_tracker.controller_origin(
             entity_id,
             context=event.context,
             state=state,
@@ -1841,7 +1707,7 @@ class AutoMotionLightsRuntime:
                     deadline=scheduled.deadline,
                 ),
             )
-            self._submit_pilot_operations(rule, record)
+            self._submit_operations(rule, record)
             self._reschedule_rule(rule)
             self._request_save()
         except Exception as err:
@@ -1867,7 +1733,7 @@ class AutoMotionLightsRuntime:
         return records[-bounded:]
 
     def summary_payload(self, rule_id: str | None = None) -> dict[str, Any]:
-        """Return live runtime status and explicit safety limitations."""
+        """Return live runtime status and implementation limitations."""
 
         selected = (
             [self.rules[rule_id]]
@@ -1876,8 +1742,7 @@ class AutoMotionLightsRuntime:
             if rule_id is not None
             else list(self.rules.values())
         )
-        pilot_control = self.pilot_status()
-        pilot_armed = bool(pilot_control.get("armed"))
+        control = self.control_status()
         return {
             "timer_mode": _TIMER_MODE,
             "autonomous_timers": True,
@@ -1886,25 +1751,20 @@ class AutoMotionLightsRuntime:
             "rules": [rule.summary_payload() for rule in selected],
             "restore_status": self.restore_status,
             "limitations": self.limitations,
-            "pilot_control": pilot_control,
-            "safety": {
-                "reducer_effects_suppressed": True,
-                "commands_enabled": pilot_armed,
-                "command_pilot_armed": pilot_armed,
+            "control": control,
+            "execution": {
+                "reducer_is_pure": True,
+                "commands_enabled": bool(control["commands_enabled"]),
             },
         }
 
     def stop(self) -> None:
-        """Synchronously disarm, unsubscribe, and freeze every rule runtime."""
+        """Synchronously stop new work, unsubscribe, and freeze every rule runtime."""
 
         if self._stopped:
             return
-        self._cancel_pilot_expiry()
-        self._pilot_worker.begin_quiesce("runtime_stop")
-        self._pilot_arm_sequence = None
-        self._pilot_armed_at = None
-        self._pilot_expires_at = None
-        self._notify_pilot_observers()
+        self._command_worker.begin_close("runtime_stop")
+        self._notify_status_observers()
         self._stopped = True
         if self._unsubscribe_state is not None:
             try:
@@ -1929,13 +1789,13 @@ class AutoMotionLightsRuntime:
         self._scheduled.clear()
         for rule in self.rules.values():
             rule.stop()
-        self._pilot_observers.clear()
+        self._status_observers.clear()
 
     async def async_stop(self) -> None:
         """Stop immediately, then wait until command execution is fully quiescent."""
 
         self.stop()
-        await self._pilot_worker.async_close()
+        await self._command_worker.async_close()
 
 
 @dataclass(slots=True)

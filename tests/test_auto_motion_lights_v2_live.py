@@ -1,4 +1,4 @@
-"""Live passive-runtime contracts for Auto Motion Lights v2."""
+"""Live runtime contracts for Auto Motion Lights v2."""
 
 from __future__ import annotations
 
@@ -16,7 +16,6 @@ from homeassistant.exceptions import UnsupportedStorageVersionError
 import custom_components.auto_motion_lights as integration
 import custom_components.auto_motion_lights.runtime as runtime_module
 from custom_components.auto_motion_lights import const
-from custom_components.auto_motion_lights.commands import ArmValidationError
 from custom_components.auto_motion_lights.drafts import config_revision
 from custom_components.auto_motion_lights.engine import (
     CanonicalStateEvent,
@@ -41,7 +40,7 @@ from custom_components.auto_motion_lights.runtime import (
     live_input_entities,
     live_report_entities,
 )
-from custom_components.auto_motion_lights.sensor import AutoMotionLightsShadowSensor
+from custom_components.auto_motion_lights.sensor import AutoMotionLightsRuleSensor
 from tests.config_entry_helpers import install_config_entries
 
 WALL_NOW = datetime(2026, 8, 29, 12, 30, tzinfo=UTC)
@@ -67,6 +66,7 @@ class _StoreStub:
 def _config(name: str, light: str, **updates: object) -> dict[str, object]:
     config: dict[str, object] = {
         const.CONF_NAME: name,
+        const.CONF_ENABLED: True,
         const.CONF_CONTROLLED_ENTITIES: [light],
         const.CONF_ACTIVATE_ENTITIES: [light],
         const.CONF_OFF_ENTITIES: [light],
@@ -78,7 +78,7 @@ def _config(name: str, light: str, **updates: object) -> dict[str, object]:
 
 def _entry(*rules: tuple[str, dict[str, object]]) -> ConfigEntry:
     return ConfigEntry(
-        data={const.CONF_SHADOW_ONLY: True, const.CONF_COMMANDS_ENABLED: False},
+        data={const.CONF_SCHEMA_VERSION: const.SCHEMA_VERSION},
         discovery_keys=MappingProxyType({}),
         domain=const.DOMAIN,
         entry_id="live-root",
@@ -597,10 +597,12 @@ async def test_live_lux_threshold_sequence_has_two_operations_and_no_services(
 
 
 @pytest.mark.asyncio
-async def test_shared_event_reduces_isolated_rules_and_never_calls_services(
+async def test_shared_event_reduces_isolated_rules_and_calls_each_output(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     motion = "binary_sensor.shared"
+    hass.states.async_set("light.a", "off")
+    hass.states.async_set("light.b", "off")
     entry = _entry(
         ("a", _config("A", "light.a", activation_motion_entities=[motion])),
         ("b", _config("B", "light.b", activation_motion_entities=[motion])),
@@ -621,14 +623,15 @@ async def test_shared_event_reduces_isolated_rules_and_never_calls_services(
     assert records[0]["event_id"] == records[1]["event_id"]
     assert [record["rule_id"] for record in records] == ["a", "b"]
     assert all(
-        record["effects_suppressed"] and not record["commands_enabled"]
+        record["effects_suppressed"] and record["commands_enabled"]
         for record in records
     )
     assert all(
         record["effects"][-1]["operation"] == Operation.ACTIVATE for record in records
     )
     assert runtime.rules["a"].state is not runtime.rules["b"].state
-    services.assert_not_awaited()
+    await runtime._command_worker.wait_quiescent()
+    assert services.await_count == 2
 
 
 @pytest.mark.asyncio
@@ -707,10 +710,11 @@ async def test_later_event_can_consume_deadline_before_pending_callback_runs(
 
 
 @pytest.mark.asyncio
-async def test_autonomous_deadline_advances_shadow_reducer_without_services(
+async def test_autonomous_deadline_advances_reducer_and_dispatches_command(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     motion = "binary_sensor.motion"
+    hass.states.async_set("light.room", "off")
     entry = _entry(
         (
             "room",
@@ -764,16 +768,17 @@ async def test_autonomous_deadline_advances_shadow_reducer_without_services(
         "new_level_pct": None,
         "origin": "controller",
         "origin_confidence": "explicit",
-        "origin_evidence": ["Auto Motion Lights shadow timer callback"],
+        "origin_evidence": ["Auto Motion Lights timer callback"],
         "timer_name": "activation_delay",
         "generation": 1,
         "deadline": 5.0,
     }
     assert timer_record["autonomous_timers"] is True
-    assert timer_record["timer_mode"] == "autonomous_shadow"
+    assert timer_record["timer_mode"] == "autonomous"
     assert timer_record["effects"][-1]["operation"] == Operation.ACTIVATE
     assert runtime.rules["room"].state.timers == {}
-    services.assert_not_awaited()
+    await runtime._command_worker.wait_quiescent()
+    services.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -922,16 +927,19 @@ def test_live_sensor_exposes_only_bounded_runtime_summary() -> None:
         event_id="event-1",
         observed_at=WALL_NOW.isoformat(),
     )
-    sensor = AutoMotionLightsShadowSensor(live)
+    runtime = Mock()
+    runtime.control_status.return_value = {
+        "command_count": 0,
+        "last_command_at": None,
+    }
+    sensor = AutoMotionLightsRuleSensor(Mock(entry_id="root"), live, runtime)
 
     attributes = sensor.extra_state_attributes
-    assert sensor.native_value == "shadow_only"
-    assert attributes["timer_mode"] == "autonomous_shadow"
+    assert sensor.native_value == "active"
+    assert attributes["timer_mode"] == "autonomous"
     assert attributes["autonomous_timers"] is True
     assert attributes["last_event_id"] == "event-1"
-    assert attributes["effects_suppressed"] is True
-    assert attributes["commands_enabled"] is False
-    assert attributes["command_pilot_armed"] is False
+    assert attributes["commands_enabled"] is True
     assert "entity_states" not in attributes["runtime_state"]
 
 
@@ -1520,18 +1528,18 @@ async def test_successful_live_transition_requests_bounded_delayed_save(
 
 
 @pytest.mark.asyncio
-async def test_pilot_arm_is_exact_ephemeral_and_cold_resets_pending_timer(
+async def test_enabled_rule_is_live_without_a_separate_gate(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    light = "light.pilot"
+    light = "light.live"
     motion = "binary_sensor.motion"
     hass.states.async_set(light, "off")
     hass.states.async_set(motion, "off")
     entry = _entry(
         (
-            "pilot",
+            "live",
             _config(
-                "Pilot",
+                "Live",
                 light,
                 **{const.CONF_ACTIVATION_MOTION_ENTITIES: [motion]},
             ),
@@ -1539,79 +1547,61 @@ async def test_pilot_arm_is_exact_ephemeral_and_cold_resets_pending_timer(
     )
     await install_config_entries(hass, [entry])
     runtime = AutoMotionLightsRuntime.from_entry(hass, entry, wall_now=lambda: WALL_NOW)
-    rule = runtime.rules["pilot"]
-    rule.state.timers[TimerName.ACTIVATION_DELAY.value] = ShadowTimer(
-        TimerName.ACTIVATION_DELAY,
-        1,
-        10,
-        "activation",
-        {"means": ["motion_active"]},
-    )
-    scheduled: list[dict[str, object]] = []
+    services = AsyncMock()
+    monkeypatch.setattr(type(hass.services), "async_call", services)
 
-    def call_later(_hass, delay, action):
-        row = {"delay": delay, "action": action, "cancel": Mock()}
-        scheduled.append(row)
-        return row["cancel"]
+    assert runtime.control_status()["enabled_rule_count"] == 1
+    runtime._handle_state_changed(_state_event(motion, "off", "on"))
+    await runtime._command_worker.wait_quiescent()
 
-    monkeypatch.setattr(runtime_module, "async_call_later", call_later)
-    runtime._reschedule_rule(rule)
-    with pytest.raises(ArmValidationError):
-        runtime.arm_pilot("pilot", "stale", "Pilot", True)
-    status = runtime.arm_pilot("pilot", config_revision(rule.config), "Pilot", True)
-
-    assert status["armed"] is True
-    assert status["ttl_seconds"] == 900
-    assert scheduled[0]["cancel"].call_count == 1
-    assert scheduled[1]["delay"] == 900
-    assert rule.state.timers == {}
-    assert rule.state.entity_states[motion] == "off"
+    services.assert_awaited_once()
+    assert runtime.control_status()["command_count"] == 1
     storage_text = json.dumps(runtime._storage_payload()).lower()
-    assert "armed_at" not in storage_text
+    assert "armed" not in storage_text
     assert "expires_at" not in storage_text
     await runtime.async_stop()
 
 
 @pytest.mark.asyncio
-async def test_controller_status_sensor_tracks_pilot_arm_and_disarm(
+async def test_controller_status_sensor_tracks_live_commands(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    light = "light.pilot"
+    light = "light.live"
+    motion = "binary_sensor.motion"
     hass.states.async_set(light, "off")
-    entry = _entry(("pilot", _config("Pilot", light)))
+    hass.states.async_set(motion, "off")
+    entry = _entry(
+        (
+            "live",
+            _config(
+                "Live",
+                light,
+                **{const.CONF_ACTIVATION_MOTION_ENTITIES: [motion]},
+            ),
+        )
+    )
     await install_config_entries(hass, [entry])
     runtime = AutoMotionLightsRuntime.from_entry(hass, entry, wall_now=lambda: WALL_NOW)
-    monkeypatch.setattr(runtime_module, "async_call_later", lambda *_args: Mock())
-    rule = runtime.rules["pilot"]
-    sensor = AutoMotionLightsShadowSensor(rule, runtime=runtime)
+    monkeypatch.setattr(type(hass.services), "async_call", AsyncMock())
+    rule = runtime.rules["live"]
+    sensor = AutoMotionLightsRuleSensor(Mock(entry_id="root"), rule, runtime)
     observed = Mock()
-    remove = runtime.add_pilot_observer(observed)
+    remove = runtime.add_status_observer(observed)
 
-    assert sensor.native_value == "shadow_only"
-    assert sensor.extra_state_attributes["commands_enabled"] is False
+    assert sensor.native_value == "active"
+    assert sensor.extra_state_attributes["commands_enabled"] is True
+    runtime._handle_state_changed(_state_event(motion, "off", "on"))
+    await runtime._command_worker.wait_quiescent()
 
-    runtime.arm_pilot("pilot", config_revision(rule.config), "Pilot", True)
-    armed = sensor.extra_state_attributes
-    assert sensor.native_value == "command_pilot_armed"
-    assert armed["commands_enabled"] is True
-    assert armed["command_pilot_armed"] is True
-    assert armed["command_pilot_selected"] is True
-    assert armed["command_pilot_expires_at"] is not None
-
-    await runtime.async_disarm_pilot("test_disarm")
-    disarmed = sensor.extra_state_attributes
-    assert sensor.native_value == "shadow_only"
-    assert disarmed["commands_enabled"] is False
-    assert disarmed["command_pilot_armed"] is False
-    assert observed.call_count >= 2
-
+    assert sensor.extra_state_attributes["workspace_command_count"] == 1
+    assert observed.call_count >= 1
     remove()
     await runtime.async_stop()
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("forced", [False, True])
-async def test_pilot_skips_matching_target_unless_forced(
+async def test_enabled_rule_skips_matching_target_unless_forced(
     hass: HomeAssistant,
     monkeypatch: pytest.MonkeyPatch,
     forced: bool,
@@ -1638,19 +1628,17 @@ async def test_pilot_skips_matching_target_unless_forced(
     monkeypatch.setattr(runtime_module, "async_call_later", lambda *_args: Mock())
     services = AsyncMock()
     monkeypatch.setattr(type(hass.services), "async_call", services)
-    rule = runtime.rules["pilot"]
-    runtime.arm_pilot("pilot", config_revision(rule.config), "Pilot", True)
     runtime._handle_state_changed(_state_event(motion, "off", "on"))
     await hass.async_block_till_done()
     await asyncio.sleep(0)
 
     assert services.await_count == int(forced)
-    assert runtime.pilot_status()["command_count"] == int(forced)
+    assert runtime.control_status()["command_count"] == int(forced)
     await runtime.async_stop()
 
 
 @pytest.mark.asyncio
-async def test_pilot_rechecks_availability_and_auto_disarms_on_failure(
+async def test_enabled_rule_rechecks_availability_and_reports_failure(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     light = "light.pilot"
@@ -1672,27 +1660,22 @@ async def test_pilot_rechecks_availability_and_auto_disarms_on_failure(
     monkeypatch.setattr(runtime_module, "async_call_later", lambda *_args: Mock())
     services = AsyncMock()
     monkeypatch.setattr(type(hass.services), "async_call", services)
-    rule = runtime.rules["pilot"]
-    runtime.arm_pilot("pilot", config_revision(rule.config), "Pilot", True)
-    runtime._pilot_worker.origin_tracker.expect(
-        "light.stale", {"state": "on"}, Context()
-    )
     hass.states.async_set(light, "unavailable")
     runtime._handle_state_changed(_state_event(motion, "off", "on"))
     await hass.async_block_till_done()
     await asyncio.sleep(0)
 
-    status = runtime.pilot_status()
-    assert status["armed"] is False
+    status = runtime.control_status()
+    assert status["commands_enabled"] is True
     assert "unavailable" in str(status["last_error"])
     assert status["pending_origin_expectations"] == 0
-    await asyncio.wait_for(runtime._pilot_worker.wait_quiescent(), timeout=1)
+    await asyncio.wait_for(runtime._command_worker.wait_quiescent(), timeout=1)
     services.assert_not_awaited()
     await runtime.async_stop()
 
 
 @pytest.mark.asyncio
-async def test_pilot_command_context_is_shared_as_controller_across_rule_owners(
+async def test_command_context_is_shared_as_controller_across_rule_owners(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     light = "light.pilot"
@@ -1728,8 +1711,6 @@ async def test_pilot_command_context_is_shared_as_controller_across_rule_owners(
         contexts.append(context)
 
     monkeypatch.setattr(type(hass.services), "async_call", call)
-    pilot = runtime.rules["pilot"]
-    runtime.arm_pilot("pilot", config_revision(pilot.config), "Pilot", True)
     runtime._handle_state_changed(_state_event(motion, "off", "on"))
     await hass.async_block_till_done()
     contextless = _state_event(light, "off", "on")
@@ -1788,8 +1769,6 @@ async def test_forced_same_state_report_uses_exact_shared_controller_context(
         contexts.append(context)
 
     monkeypatch.setattr(type(hass.services), "async_call", call)
-    pilot = runtime.rules["pilot"]
-    runtime.arm_pilot("pilot", config_revision(pilot.config), "Pilot", True)
     runtime._handle_state_changed(_state_event(motion, "off", "on"))
     await hass.async_block_till_done()
     report = State(light, "on", context=contexts[0])
@@ -1806,97 +1785,14 @@ async def test_forced_same_state_report_uses_exact_shared_controller_context(
     assert all(
         record["event"]["origin"] == OriginClass.CONTROLLER for record in records
     )
-    assert not runtime._pilot_worker.origin_tracker.is_controller_event(
+    assert not runtime._command_worker.origin_tracker.is_controller_event(
         light, context=None, state=report
     )
     await runtime.async_stop()
 
 
 @pytest.mark.asyncio
-async def test_pilot_expiry_disarms_before_async_quiescence(
-    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    hass.states.async_set("light.pilot", "off")
-    entry = _entry(("pilot", _config("Pilot", "light.pilot")))
-    await install_config_entries(hass, [entry])
-    runtime = AutoMotionLightsRuntime.from_entry(hass, entry, wall_now=lambda: WALL_NOW)
-    scheduled: list[object] = []
-
-    def call_later(_hass, _delay, action):
-        scheduled.append(action)
-        return Mock()
-
-    monkeypatch.setattr(runtime_module, "async_call_later", call_later)
-    rule = runtime.rules["pilot"]
-    runtime.arm_pilot("pilot", config_revision(rule.config), "Pilot", True)
-    runtime._pilot_worker.origin_tracker.expect(
-        "light.stale", {"state": "on"}, Context()
-    )
-    scheduled[0](WALL_NOW)
-
-    status = runtime.pilot_status()
-    assert status["armed"] is False
-    assert status["pending_origin_expectations"] == 0
-    await hass.async_block_till_done()
-    await asyncio.wait_for(runtime._pilot_worker.wait_quiescent(), timeout=1)
-    assert runtime.pilot_status()["last_disarm_reason"] == "pilot_expired"
-    await runtime.async_stop()
-
-
-@pytest.mark.asyncio
-async def test_monotonic_expiry_blocks_commands_when_timer_callback_is_delayed(
-    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    light = "light.pilot"
-    motion = "binary_sensor.motion"
-    hass.states.async_set(light, "off")
-    hass.states.async_set(motion, "off")
-    entry = _entry(
-        (
-            "pilot",
-            _config(
-                "Pilot",
-                light,
-                **{const.CONF_ACTIVATION_MOTION_ENTITIES: [motion]},
-            ),
-        )
-    )
-    await install_config_entries(hass, [entry])
-    monotonic = [100.0]
-    runtime = AutoMotionLightsRuntime.from_entry(
-        hass,
-        entry,
-        clock=LiveShadowClock(lambda: monotonic[0], origin=100.0),
-        wall_now=lambda: WALL_NOW,
-        pilot_ttl_seconds=1,
-    )
-    scheduled: list[object] = []
-    monkeypatch.setattr(
-        runtime_module,
-        "async_call_later",
-        lambda _hass, _delay, action: scheduled.append(action) or Mock(),
-    )
-    services = AsyncMock()
-    monkeypatch.setattr(type(hass.services), "async_call", services)
-    rule = runtime.rules["pilot"]
-    status = runtime.arm_pilot("pilot", config_revision(rule.config), "Pilot", True)
-    assert status["ttl_seconds"] == 1
-    assert len(scheduled) == 1
-
-    monotonic[0] = 101.0
-    runtime._handle_state_changed(_state_event(motion, "off", "on"))
-    await hass.async_block_till_done()
-
-    status = runtime.pilot_status()
-    assert status["armed"] is False
-    assert status["last_disarm_reason"] == "pilot_expired"
-    assert status["pending_origin_expectations"] == 0
-    services.assert_not_awaited()
-    await runtime.async_stop()
-
-
-@pytest.mark.asyncio
-async def test_proposal_rejection_quiesces_and_clears_all_expectations(
+async def test_proposal_rejection_reports_error_without_dispatch(
     hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     light = "light.pilot"
@@ -1918,11 +1814,6 @@ async def test_proposal_rejection_quiesces_and_clears_all_expectations(
     monkeypatch.setattr(runtime_module, "async_call_later", lambda *_args: Mock())
     services = AsyncMock()
     monkeypatch.setattr(type(hass.services), "async_call", services)
-    rule = runtime.rules["pilot"]
-    runtime.arm_pilot("pilot", config_revision(rule.config), "Pilot", True)
-    runtime._pilot_worker.origin_tracker.expect(
-        "light.stale", {"state": "on"}, Context()
-    )
     monkeypatch.setattr(
         runtime_module,
         "translate_operation_proposal",
@@ -1930,11 +1821,11 @@ async def test_proposal_rejection_quiesces_and_clears_all_expectations(
     )
 
     runtime._handle_state_changed(_state_event(motion, "off", "on"))
-    status = runtime.pilot_status()
-    assert status["armed"] is False
-    assert status["last_disarm_reason"] == "pilot_proposal_rejected"
+    status = runtime.control_status()
+    assert status["commands_enabled"] is True
+    assert "malformed proposal" in str(status["last_error"])
     assert status["pending_origin_expectations"] == 0
-    await asyncio.wait_for(runtime._pilot_worker.wait_quiescent(), timeout=1)
+    await asyncio.wait_for(runtime._command_worker.wait_quiescent(), timeout=1)
     services.assert_not_awaited()
     await runtime.async_stop()
 
@@ -1948,7 +1839,7 @@ async def test_entry_lifecycle_starts_and_idempotently_stops_runtime(
     runtime = Mock()
     runtime.rules = {}
     runtime.async_start = AsyncMock()
-    runtime.async_disarm_pilot = AsyncMock()
+    runtime.stop = Mock()
     runtime.async_stop = AsyncMock()
     runtime.async_flush = AsyncMock()
     factory = AsyncMock(return_value=runtime)
@@ -1965,7 +1856,7 @@ async def test_entry_lifecycle_starts_and_idempotently_stops_runtime(
     assert entry.runtime_data is runtime
 
     assert await integration.async_unload_entry(hass, entry) is True
-    runtime.async_disarm_pilot.assert_awaited_once_with("entry_unload")
+    runtime.stop.assert_called_once_with()
     runtime.async_stop.assert_awaited_once_with()
     runtime.async_flush.assert_awaited_once_with()
     unload.assert_awaited_once()
@@ -2000,7 +1891,7 @@ async def test_failed_platform_unload_keeps_live_runtime_running(
     entry = _entry(("room", _config("Room", "light.room")))
     await install_config_entries(hass, [entry])
     runtime = Mock()
-    runtime.async_disarm_pilot = AsyncMock()
+    runtime.stop = Mock()
     runtime.async_stop = AsyncMock()
     runtime.async_flush = AsyncMock()
     entry.runtime_data = runtime
@@ -2008,7 +1899,7 @@ async def test_failed_platform_unload_keeps_live_runtime_running(
     monkeypatch.setattr(hass.config_entries, "async_unload_platforms", unload)
 
     assert await integration.async_unload_entry(hass, entry) is False
-    runtime.async_disarm_pilot.assert_awaited_once_with("entry_unload")
+    runtime.stop.assert_not_called()
     runtime.async_stop.assert_not_awaited()
     runtime.async_flush.assert_not_called()
     unload.assert_awaited_once()

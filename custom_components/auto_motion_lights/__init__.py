@@ -1,4 +1,4 @@
-"""Auto Motion Lights v2 integration with an ephemeral command pilot."""
+"""Auto Motion Lights integration."""
 
 from __future__ import annotations
 
@@ -12,22 +12,21 @@ from .http import (
     AutoMotionLightsCatalogView,
     AutoMotionLightsDeviceTriggersView,
     AutoMotionLightsEventsView,
-    AutoMotionLightsPilotRuleView,
-    AutoMotionLightsPilotView,
     AutoMotionLightsRulesView,
     AutoMotionLightsRuleValidateView,
     AutoMotionLightsSimulateView,
+    AutoMotionLightsStatusView,
     AutoMotionLightsTriggerDevicesView,
 )
 from .runtime import AutoMotionLightsRuntime
 
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.SENSOR, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 _HTTP_REGISTERED = f"{__package__}_http_registered"
 
 
 async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    """Reconcile the inert runtime and sensors after a subentry change."""
+    """Reconcile the live runtime and entities after a subentry change."""
 
     await hass.config_entries.async_reload(entry.entry_id)
 
@@ -40,8 +39,7 @@ async def async_setup(hass: HomeAssistant, _config: dict[str, object]) -> bool:
         hass.http.register_view(AutoMotionLightsTriggerDevicesView)
         hass.http.register_view(AutoMotionLightsDeviceTriggersView)
         hass.http.register_view(AutoMotionLightsEventsView)
-        hass.http.register_view(AutoMotionLightsPilotView)
-        hass.http.register_view(AutoMotionLightsPilotRuleView)
+        hass.http.register_view(AutoMotionLightsStatusView)
         hass.http.register_view(AutoMotionLightsRuleValidateView)
         hass.http.register_view(AutoMotionLightsRulesView)
         hass.http.register_view(AutoMotionLightsSimulateView)
@@ -50,7 +48,7 @@ async def async_setup(hass: HomeAssistant, _config: dict[str, object]) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Load the reducer, default-unarmed command bridge, and status entities."""
+    """Load the reducer, live command worker, and controller entities."""
 
     runtime = await AutoMotionLightsRuntime.async_from_entry(hass, entry)
     entry.runtime_data = runtime
@@ -65,12 +63,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Quiesce commands before unloading every status entity."""
+    """Quiesce commands before unloading every controller entity."""
 
     runtime: AutoMotionLightsRuntime = entry.runtime_data
-    await runtime.async_disarm_pilot("entry_unload")
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
+        runtime.stop()
         await runtime.async_stop()
         await runtime.async_flush()
     return unloaded

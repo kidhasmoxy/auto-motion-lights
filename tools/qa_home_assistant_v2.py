@@ -56,14 +56,14 @@ async def main() -> None:
         await hass.async_block_till_done()
 
         assert entry.state is ConfigEntryState.LOADED, entry.state
-        assert entry.runtime_data.pilot_status()["armed"] is False
-        assert entry.runtime_data.pilot_status()["last_disarm_reason"] == (
-            "default_unarmed"
-        )
+        status = entry.runtime_data.control_status()
+        assert status["commands_enabled"] is False
+        assert status["enabled_rule_count"] == 0
+        assert status["command_count"] == 0
         assert hass.data.get("custom_components.auto_motion_lights_http_registered")
         print(
             "HOME_ASSISTANT_V2_OK "
-            "entry_loaded=true pilot_armed=false http_views_registered=true"
+            "entry_loaded=true enabled_rules=0 http_views_registered=true"
         )
         await hass.async_stop(force=True)
 

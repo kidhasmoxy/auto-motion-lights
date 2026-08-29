@@ -234,9 +234,8 @@ def build_catalog(
         "areas": areas,
         "devices": devices,
         "entities": entities,
-        "safety": {
-            "shadow_only": True,
-            "commands_enabled": False,
+        "control": {
+            "live_rules_supported": True,
             "unavailable_hidden_by_default": True,
             "retained_items_preserved_for_repair": True,
         },

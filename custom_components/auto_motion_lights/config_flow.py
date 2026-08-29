@@ -90,6 +90,7 @@ def _scope_schema() -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(const.CONF_NAME): selector.TextSelector(),
+            vol.Required(const.CONF_ENABLED, default=True): selector.BooleanSelector(),
             vol.Optional(const.CONF_AREA_IDS): selector.AreaSelector(
                 selector.AreaSelectorConfig(multiple=True, reorder=True)
             ),
@@ -308,11 +309,7 @@ class AutoMotionLightsConfigFlow(ConfigFlow, domain=const.DOMAIN):
             else:
                 return self.async_create_entry(
                     title=const.NAME,
-                    data={
-                        const.CONF_SCHEMA_VERSION: const.SCHEMA_VERSION,
-                        const.CONF_SHADOW_ONLY: True,
-                        const.CONF_COMMANDS_ENABLED: False,
-                    },
+                    data={const.CONF_SCHEMA_VERSION: const.SCHEMA_VERSION},
                 )
         return self.async_show_form(
             step_id="user",
@@ -335,7 +332,7 @@ class AutoMotionLightsConfigFlow(ConfigFlow, domain=const.DOMAIN):
 
 
 class RuleSubentryFlow(ConfigSubentryFlow):
-    """Build one complete, inert rule using native filtered selectors."""
+    """Build one complete live rule using native filtered selectors."""
 
     def __init__(self) -> None:
         self._draft: dict[str, Any] = {}

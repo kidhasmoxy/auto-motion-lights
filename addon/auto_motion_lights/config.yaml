@@ -1,7 +1,7 @@
 name: Auto Motion Lights
-version: "0.2.0"
+version: "0.3.0"
 slug: auto_motion_lights
-description: Hubitat-style rule editor and default-unarmed guarded command pilot
+description: Hubitat-style live motion-light rule editor for Home Assistant
 url: https://github.com/kidhasmoxy/auto-motion-lights
 startup: application
 boot: auto

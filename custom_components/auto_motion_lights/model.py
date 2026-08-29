@@ -95,11 +95,15 @@ def _normalize_optional_nonnegative_number(value: Any) -> float | None:
 
 
 def normalize_rule(raw: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """Return a complete, JSON-safe, shadow-only rule configuration."""
+    """Return a complete, JSON-safe live rule configuration."""
 
     data = deepcopy(dict(raw or {}))
+    # Remove the v0.2 guarded-pilot markers during normal read/write migration.
+    data.pop("shadow_only", None)
+    data.pop("commands_enabled", None)
     data[const.CONF_SCHEMA_VERSION] = const.SCHEMA_VERSION
     data[const.CONF_NAME] = str(data.get(const.CONF_NAME) or "Unnamed rule").strip()
+    data[const.CONF_ENABLED] = bool(data.get(const.CONF_ENABLED, True))
     for key in _LIST_FIELDS:
         value = data.get(key, [])
         data[key] = _stable_unique(value if isinstance(value, list) else [])
@@ -187,7 +191,4 @@ def normalize_rule(raw: Mapping[str, Any] | None = None) -> dict[str, Any]:
     data[const.CONF_MANUAL_LEVEL_OVERRIDE] = bool(
         data.get(const.CONF_MANUAL_LEVEL_OVERRIDE, False)
     )
-    # These safety fields cannot be changed by a submitted selector form.
-    data[const.CONF_SHADOW_ONLY] = True
-    data[const.CONF_COMMANDS_ENABLED] = False
     return data

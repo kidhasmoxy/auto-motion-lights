@@ -1,12 +1,9 @@
-"""Authenticated rule workspace and guarded-pilot API for the Supervisor app."""
+"""Authenticated live-rule workspace API for the Supervisor app."""
 
 from __future__ import annotations
 
 import re
-import secrets
-import time
 from collections.abc import Mapping
-from dataclasses import dataclass
 from math import isfinite
 from typing import Any, ClassVar
 
@@ -16,7 +13,6 @@ from homeassistant.core import Context, HomeAssistant, valid_entity_id
 
 from . import const
 from .catalog import build_catalog
-from .commands import ArmValidationError
 from .direct_trigger_catalog import (
     DirectTriggerCatalogError,
     async_build_device_trigger_catalog,
@@ -48,23 +44,6 @@ from .provenance import OriginClass, classify_origin
 from .runtime import AutoMotionLightsRuntime, find_rule, shadow_rule_from_subentry
 
 INGRESS_USER_HEADER = "X-Auto-Motion-Lights-User-Id"
-_PILOT_CHALLENGE_TTL_SECONDS = 120
-_PILOT_CHALLENGE_LIMIT = 512
-
-
-@dataclass(frozen=True)
-class _PilotChallenge:
-    """One in-memory, ingress-user-bound authorization to arm a current rule."""
-
-    token: str
-    runtime_id: int
-    user_id: str
-    rule_id: str
-    revision: str
-    expires_at: float
-
-
-_pilot_challenges: dict[tuple[int, str, str], _PilotChallenge] = {}
 
 
 async def _async_require_ingress_admin(
@@ -114,88 +93,10 @@ def _root_entry(hass: HomeAssistant):
 
 
 def _runtime_for_entry(entry: object) -> AutoMotionLightsRuntime | None:
-    """Return only a live runtime; an unavailable runtime is never armable."""
+    """Return only a currently loaded live runtime."""
 
     runtime = getattr(entry, "runtime_data", None)
     return runtime if isinstance(runtime, AutoMotionLightsRuntime) else None
-
-
-def _prune_pilot_challenges() -> None:
-    """Remove expired tokens and cap this process-local, non-persistent store."""
-
-    now = time.monotonic()
-    for key, challenge in tuple(_pilot_challenges.items()):
-        if challenge.expires_at < now:
-            _pilot_challenges.pop(key, None)
-    while len(_pilot_challenges) > _PILOT_CHALLENGE_LIMIT:
-        _pilot_challenges.pop(next(iter(_pilot_challenges)))
-
-
-def _pilot_rule_summaries(
-    runtime: AutoMotionLightsRuntime,
-    user_id: str,
-    pilot_status: Mapping[str, object],
-) -> list[dict[str, object]]:
-    """Replace a user's old challenges and return only current rule summaries."""
-
-    runtime_id = id(runtime)
-    _prune_pilot_challenges()
-    for key in tuple(_pilot_challenges):
-        if key[0] == runtime_id and key[1] == user_id:
-            _pilot_challenges.pop(key, None)
-
-    armed = bool(pilot_status.get("armed"))
-    armed_rule_id = pilot_status.get("rule_id")
-    expires_at = time.monotonic() + _PILOT_CHALLENGE_TTL_SECONDS
-    summaries: list[dict[str, object]] = []
-    for rule in runtime.rules.values():
-        revision = config_revision(rule.config)
-        summary: dict[str, object] = {
-            "rule_id": rule.rule_id,
-            "name": str(rule.config[const.CONF_NAME]),
-            "revision": revision,
-            "armed": armed and armed_rule_id == rule.rule_id,
-            "arm_available": not armed,
-        }
-        if not armed and len(_pilot_challenges) < _PILOT_CHALLENGE_LIMIT:
-            challenge = _PilotChallenge(
-                token=secrets.token_urlsafe(32),
-                runtime_id=runtime_id,
-                user_id=user_id,
-                rule_id=rule.rule_id,
-                revision=revision,
-                expires_at=expires_at,
-            )
-            _pilot_challenges[(runtime_id, user_id, rule.rule_id)] = challenge
-            summary["arm_challenge"] = challenge.token
-            summary["arm_challenge_expires_in_seconds"] = _PILOT_CHALLENGE_TTL_SECONDS
-        summaries.append(summary)
-    return sorted(summaries, key=lambda item: str(item["name"]).casefold())
-
-
-def _consume_pilot_challenge(
-    runtime: AutoMotionLightsRuntime,
-    user_id: str,
-    rule_id: str,
-    revision: object,
-    token: object,
-) -> None:
-    """Consume a token before validating it so no arm attempt can replay it."""
-
-    _prune_pilot_challenges()
-    challenge = _pilot_challenges.pop((id(runtime), user_id, rule_id), None)
-    if (
-        challenge is None
-        or not isinstance(revision, str)
-        or not isinstance(token, str)
-        or challenge.runtime_id != id(runtime)
-        or challenge.user_id != user_id
-        or challenge.rule_id != rule_id
-        or challenge.revision != revision
-        or challenge.expires_at < time.monotonic()
-        or not secrets.compare_digest(challenge.token, token)
-    ):
-        raise RuleDraftError("Pilot arm challenge is invalid, expired, or already used")
 
 
 _RULE_ID_QUERY = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
@@ -382,7 +283,7 @@ class AutoMotionLightsDeviceTriggersView(HomeAssistantView):
 
 
 def _parse_events_query(query: Mapping[str, str]) -> tuple[int, str | None]:
-    """Validate the bounded, read-only live-shadow query."""
+    """Validate the bounded, read-only live-event query."""
 
     unknown = set(query) - {"limit", "rule_id"}
     if unknown:
@@ -448,12 +349,13 @@ def _public_live_record(record: Mapping[str, object]) -> dict[str, object]:
         "effects": list(record.get("effects", [])),
         "runtime": dict(runtime_payload),
         "due_lateness": list(record.get("due_lateness", [])),
-        "timer_mode": record.get("timer_mode", "autonomous_shadow"),
+        "timer_mode": record.get("timer_mode", "autonomous"),
         "autonomous_timers": bool(record.get("autonomous_timers", False)),
-        "safety": {
-            "reducer_effects_suppressed": True,
-            "commands_enabled_at_observation": None,
-            "scope": "historical_reducer_record",
+        "execution": {
+            "reducer_is_pure": True,
+            "commands_enabled_at_observation": bool(
+                record.get("commands_enabled", False)
+            ),
         },
     }
 
@@ -474,13 +376,13 @@ def _live_events_payload(
         "autonomous_timers": bool(summary["autonomous_timers"]),
         "restore_status": summary.get("restore_status", {}),
         "limitations": summary["limitations"],
-        "pilot_control": summary["pilot_control"],
-        "safety": summary["safety"],
+        "control": summary["control"],
+        "execution": summary["execution"],
     }
 
 
 class AutoMotionLightsEventsView(HomeAssistantView):
-    """Return bounded real-event shadow traces without exposing live controls."""
+    """Return bounded real-event traces and command decisions."""
 
     url = "/api/auto_motion_lights/events"
     name = "api:auto_motion_lights:events"
@@ -488,7 +390,7 @@ class AutoMotionLightsEventsView(HomeAssistantView):
 
     @require_admin
     async def get(self, request: web.Request) -> web.Response:
-        """Return recent passive reducer observations."""
+        """Return recent reducer observations."""
 
         hass = request.app[KEY_HASS]
         await _async_require_ingress_admin(
@@ -506,134 +408,54 @@ class AutoMotionLightsEventsView(HomeAssistantView):
         except (AttributeError, RuntimeError):
             runtime = None
         if not isinstance(runtime, AutoMotionLightsRuntime):
-            return self.json(
-                {"error": "Live shadow runtime is unavailable"}, status_code=503
-            )
+            return self.json({"error": "Live runtime is unavailable"}, status_code=503)
         if rule_id is not None and rule_id not in runtime.rules:
-            return self.json({"error": "Unknown shadow rule"}, status_code=404)
+            return self.json({"error": "Unknown rule"}, status_code=404)
         return self.json(_live_events_payload(runtime, limit=limit, rule_id=rule_id))
 
 
-def _pilot_response(
-    runtime: AutoMotionLightsRuntime,
-    *,
-    user_id: str | None = None,
-) -> dict[str, object]:
-    """Return a bounded pilot response without exposing runtime internals."""
+class AutoMotionLightsStatusView(HomeAssistantView):
+    """Report current rule enablement and bounded command diagnostics."""
 
-    pilot = runtime.pilot_status()
-    armed = bool(pilot.get("armed"))
-    payload: dict[str, object] = {
-        "schema_version": 1,
-        "command_dispatch_available": True,
-        "mode": "command_pilot_armed" if armed else "shadow_only",
-        "pilot": pilot,
-    }
-    if user_id is not None:
-        payload["rules"] = _pilot_rule_summaries(runtime, user_id, pilot)
-    return payload
-
-
-class AutoMotionLightsPilotView(HomeAssistantView):
-    """Report the ephemeral, per-runtime command-pilot state."""
-
-    url = "/api/auto_motion_lights/pilot"
-    name = "api:auto_motion_lights:pilot"
+    url = "/api/auto_motion_lights/status"
+    name = "api:auto_motion_lights:status"
     requires_auth = True
 
     @require_admin
     async def get(self, request: web.Request) -> web.Response:
         hass = request.app[KEY_HASS]
-        user_id = request.headers.get(INGRESS_USER_HEADER)
-        await _async_require_ingress_admin(hass, user_id)
+        await _async_require_ingress_admin(
+            hass, request.headers.get(INGRESS_USER_HEADER)
+        )
         entry = _root_entry(hass)
         if entry is None:
             return self.json({"error": "Workspace not configured"}, status_code=404)
         runtime = _runtime_for_entry(entry)
         if runtime is None:
-            return self.json(
-                {"error": "Command pilot runtime is unavailable"}, status_code=503
-            )
-        return self.json(_pilot_response(runtime, user_id=str(user_id)))
-
-
-class AutoMotionLightsPilotRuleView(HomeAssistantView):
-    """Arm or immediately disarm exactly one runtime pilot rule."""
-
-    url = "/api/auto_motion_lights/rules/{rule_id}/pilot/{action}"
-    name = "api:auto_motion_lights:pilot_rule"
-    requires_auth = True
-
-    @require_admin
-    async def post(self, request: web.Request) -> web.Response:
-        hass = request.app[KEY_HASS]
-        user_id = request.headers.get(INGRESS_USER_HEADER)
-        await _async_require_ingress_admin(hass, user_id)
-        entry = _root_entry(hass)
-        if entry is None:
-            return self.json({"error": "Workspace not configured"}, status_code=404)
-        runtime = _runtime_for_entry(entry)
-        if runtime is None:
-            return self.json(
-                {"error": "Command pilot runtime is unavailable"}, status_code=503
-            )
-
-        rule_id = str(request.match_info.get("rule_id") or "")
-        if rule_id not in runtime.rules:
-            return self.json({"error": "Unknown pilot rule"}, status_code=404)
-        action = request.match_info.get("action")
-        try:
-            body = await _json_object(request)
-            if action == "disarm":
-                if body != {"confirm_disarm": True}:
-                    raise RuleDraftError("Disarm requires exactly confirm_disarm: true")
-                await runtime.async_disarm_pilot("operator_http_disarm")
-                return self.json(_pilot_response(runtime))
-            if action != "arm":
-                return self.json({"error": "Unknown pilot action"}, status_code=404)
-            _consume_pilot_challenge(
-                runtime,
-                str(user_id),
-                rule_id,
-                body.get("expected_revision"),
-                body.get("arm_challenge"),
-            )
-            if bool(runtime.pilot_status().get("armed")):
-                raise RuleDraftError("A command pilot is already armed")
-            required = {
-                "expected_revision",
-                "confirm_name",
-                "arm_challenge",
-                "acknowledge_live_commands",
-                "acknowledge_old_controller_disarmed",
-                "acknowledge_verified_backup",
+            return self.json({"error": "Live runtime is unavailable"}, status_code=503)
+        return self.json(
+            {
+                "schema_version": 1,
+                "control": runtime.control_status(),
+                "rules": [
+                    {
+                        "rule_id": rule.rule_id,
+                        "name": str(rule.config[const.CONF_NAME]),
+                        "enabled": rule.enabled,
+                        "error_count": rule.error_count,
+                        "last_error": rule.last_error,
+                    }
+                    for rule in sorted(
+                        runtime.rules.values(),
+                        key=lambda item: str(item.config[const.CONF_NAME]).casefold(),
+                    )
+                ],
             }
-            if set(body) != required or not all(
-                body.get(field) is True
-                for field in required
-                if field.startswith("acknowledge_")
-            ):
-                raise RuleDraftError("Pilot arm requires all exact acknowledgements")
-            runtime.arm_pilot(
-                rule_id,
-                str(body["expected_revision"]),
-                str(body["confirm_name"]),
-                confirmed=True,
-            )
-        except (RuleDraftError, ArmValidationError) as err:
-            return self.json(
-                {"error": str(err), **_pilot_response(runtime)}, status_code=409
-            )
-        except RuntimeError:
-            return self.json(
-                {"error": "Command pilot operation failed", **_pilot_response(runtime)},
-                status_code=409,
-            )
-        return self.json(_pilot_response(runtime))
+        )
 
 
 class AutoMotionLightsRulesView(HomeAssistantView):
-    """List, create, update, and delete inert rule subentries."""
+    """List, create, update, and delete live rule subentries."""
 
     url = "/api/auto_motion_lights/rules"
     extra_urls: ClassVar[list[str]] = ["/api/auto_motion_lights/rules/{rule_id}"]
@@ -653,7 +475,7 @@ class AutoMotionLightsRulesView(HomeAssistantView):
                 return self.json({"error": "Workspace not configured"}, status_code=404)
             subentry = _subentry_for_request(entry, requested_rule_id)
             if subentry is None:
-                return self.json({"error": "Unknown shadow rule"}, status_code=404)
+                return self.json({"error": "Unknown rule"}, status_code=404)
             return self.json(rule_payload(hass, subentry, entry=entry))
         rules: list[dict[str, object]] = []
         if entry is not None:
@@ -666,7 +488,7 @@ class AutoMotionLightsRulesView(HomeAssistantView):
 
     @require_admin
     async def post(self, request: web.Request) -> web.Response:
-        """Create a validated, default-disarmed rule."""
+        """Create a validated rule with explicit enabled state."""
 
         hass = request.app[KEY_HASS]
         await _async_require_ingress_admin(
@@ -706,7 +528,7 @@ class AutoMotionLightsRulesView(HomeAssistantView):
             return self.json({"error": "Workspace not configured"}, status_code=404)
         subentry = _subentry_for_request(entry, request.match_info.get("rule_id"))
         if subentry is None:
-            return self.json({"error": "Unknown shadow rule"}, status_code=404)
+            return self.json({"error": "Unknown rule"}, status_code=404)
         try:
             body = await _json_object(request)
             _require_current_revision(subentry, _revision_from_body(body))
@@ -740,7 +562,7 @@ class AutoMotionLightsRulesView(HomeAssistantView):
             return self.json({"error": "Workspace not configured"}, status_code=404)
         subentry = _subentry_for_request(entry, request.match_info.get("rule_id"))
         if subentry is None:
-            return self.json({"error": "Unknown shadow rule"}, status_code=404)
+            return self.json({"error": "Unknown rule"}, status_code=404)
         try:
             body = await _json_object(request)
             unknown = set(body) - {
@@ -850,7 +672,7 @@ def _subentry_for_request(entry, rule_id: str | None):
 
 
 class AutoMotionLightsRuleValidateView(HomeAssistantView):
-    """Validate a rule draft without writing config entries or dispatching effects."""
+    """Validate a rule draft without writing config entries or sending commands."""
 
     url = "/api/auto_motion_lights/rules/validate"
     name = "api:auto_motion_lights:rules:validate"
@@ -871,7 +693,7 @@ class AutoMotionLightsRuleValidateView(HomeAssistantView):
             if body.get("rule_id") is not None:
                 subentry = _subentry_for_request(entry, str(body["rule_id"]))
                 if subentry is None:
-                    raise RuleDraftError("Unknown shadow rule")
+                    raise RuleDraftError("Unknown rule")
             validated = validate_rule_draft(
                 hass,
                 entry,
@@ -893,13 +715,18 @@ class AutoMotionLightsRuleValidateView(HomeAssistantView):
                 "valid": True,
                 "config": validated.config,
                 "warnings": validated.warnings,
-                "safety": {"shadow_only": True, "commands_enabled": False},
+                "control": {
+                    "enabled": bool(validated.config[const.CONF_ENABLED]),
+                    "commands_enabled_after_save": bool(
+                        validated.config[const.CONF_ENABLED]
+                    ),
+                },
             }
         )
 
 
 class AutoMotionLightsSimulateView(HomeAssistantView):
-    """Evaluate one canonical event with all effects suppressed."""
+    """Evaluate one canonical event without sending device commands."""
 
     url = "/api/auto_motion_lights/simulate"
     name = "api:auto_motion_lights:simulate"
@@ -922,7 +749,7 @@ class AutoMotionLightsSimulateView(HomeAssistantView):
         entry = _root_entry(request.app[KEY_HASS])
         rule = find_rule(entry, rule_id) if entry is not None else None
         if rule is None:
-            return self.json({"error": "Unknown shadow rule"}, status_code=404)
+            return self.json({"error": "Unknown rule"}, status_code=404)
         try:
             if "steps" in body:
                 inputs = _simulation_inputs(body)
@@ -937,7 +764,7 @@ class AutoMotionLightsSimulateView(HomeAssistantView):
                 "rule_id": rule.rule_id,
                 "event": _event_payload(event),
                 "decision": decision.as_dict(),
-                "safety": {"effects_suppressed": True, "commands_enabled": False},
+                "simulation": {"device_commands_sent": False},
             }
         )
 
@@ -1191,7 +1018,7 @@ def _runtime_state_payload(state: ShadowRuntimeState) -> dict[str, object]:
 def _simulate_timeline(
     config: dict[str, object], rule_id: str, inputs: list[ReducerInput]
 ) -> dict[str, object]:
-    """Replay a virtual timeline through the pure shadow reducer."""
+    """Replay a virtual timeline through the pure reducer."""
 
     runtime = ShadowRuntimeState()
     transitions: list[dict[str, object]] = []
@@ -1219,5 +1046,5 @@ def _simulate_timeline(
         "rule_id": rule_id,
         "transitions": transitions,
         "final_state": _runtime_state_payload(runtime),
-        "safety": {"effects_suppressed": True, "commands_enabled": False},
+        "simulation": {"device_commands_sent": False},
     }

@@ -78,7 +78,7 @@ jobs:
           done
           test "$ready" -eq 1
           docker exec "$container" python -c \
-            "import json; from urllib.request import urlopen; assert urlopen('http://127.0.0.1:8099/health').read()==b'ok\n'; status=json.load(urlopen('http://127.0.0.1:8099/api/status')); assert status['mode']=='command-pilot-capable'; assert status['controller']=='default-unarmed'; assert status['service_calls']=='only-while-explicitly-armed'"
+            "import json; from urllib.request import urlopen; assert urlopen('http://127.0.0.1:8099/health').read()==b'ok\n'; status=json.load(urlopen('http://127.0.0.1:8099/api/status')); assert status['mode']=='live-rule-controller'; assert status['controller']=='enabled-rules-active'; assert status['service_calls']=='for-enabled-saved-rules'"
 
   validate-hassfest:
     name: Hassfest

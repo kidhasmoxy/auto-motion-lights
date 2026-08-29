@@ -32,7 +32,7 @@ from tests.config_entry_helpers import install_config_entries
 
 def _entry() -> ConfigEntry:
     return ConfigEntry(
-        data={const.CONF_SHADOW_ONLY: True, const.CONF_COMMANDS_ENABLED: False},
+        data={const.CONF_SCHEMA_VERSION: const.SCHEMA_VERSION},
         discovery_keys=MappingProxyType({}),
         domain=const.DOMAIN,
         entry_id="aml-root",
@@ -74,15 +74,14 @@ def _draft(area_id: str, **overrides: Any) -> dict[str, Any]:
 
 
 @pytest.mark.asyncio
-async def test_validation_is_pure_and_hard_normalizes_an_arming_attempt(
+async def test_validation_is_pure_and_preserves_live_enablement(
     hass: HomeAssistant,
 ) -> None:
     entry, area_id = await _workspace(hass)
     raw = _draft(
         area_id,
         **{
-            const.CONF_SHADOW_ONLY: False,
-            const.CONF_COMMANDS_ENABLED: True,
+            const.CONF_ENABLED: True,
             const.CONF_ACTIVATION_SWITCH_ON_ENTITIES: ["switch.wall"],
         },
     )
@@ -90,8 +89,7 @@ async def test_validation_is_pure_and_hard_normalizes_an_arming_attempt(
     validated = validate_rule_draft(hass, entry, raw)
 
     assert entry.subentries == {}
-    assert validated.config[const.CONF_SHADOW_ONLY] is True
-    assert validated.config[const.CONF_COMMANDS_ENABLED] is False
+    assert validated.config[const.CONF_ENABLED] is True
     assert validated.config[const.CONF_DO_NOT_ACTIVATE] is False
     assert validated.config[const.CONF_TURN_OFF_EVEN_IF_PARTIAL] is False
     assert validated.config[const.CONF_TURN_OFF_BLOCK_ON_ENTITIES] == []
@@ -267,7 +265,7 @@ async def test_validation_keeps_repair_lane_and_reports_ambiguous_overlaps(
 
 
 @pytest.mark.asyncio
-async def test_subentry_crud_has_stable_revisions_and_never_exposes_a_live_rule(
+async def test_subentry_crud_has_stable_revisions_and_live_enablement(
     hass: HomeAssistant,
 ) -> None:
     entry, area_id = await _workspace(hass)
@@ -278,7 +276,7 @@ async def test_subentry_crud_has_stable_revisions_and_never_exposes_a_live_rule(
     assert len(first_payload["revision"]) == 64
     assert first_payload["revision"] == config_revision(first_payload["config"])
     assert first_payload["name"] == "Kitchen motion"
-    assert first_payload["config"][const.CONF_COMMANDS_ENABLED] is False
+    assert first_payload["config"][const.CONF_ENABLED] is True
 
     revised = _draft(area_id, **{const.CONF_NAME: "Kitchen revised"})
     updated = update_rule_subentry(
@@ -519,17 +517,29 @@ async def test_new_missing_entities_are_rejected_but_legacy_repair_items_survive
 
 
 @pytest.mark.asyncio
-async def test_cross_rule_controlled_output_overlap_is_warned_in_drafts_and_reads(
+async def test_enabled_output_overlap_is_rejected_but_disabled_draft_is_repairable(
     hass: HomeAssistant,
 ) -> None:
     entry, area_id = await _workspace(hass)
     first = create_rule_subentry(
         hass, entry, validate_rule_draft(hass, entry, _draft(area_id)).config
     )
+    with pytest.raises(RuleDraftError, match="cannot share controlled outputs"):
+        validate_rule_draft(
+            hass,
+            entry,
+            _draft(area_id, **{const.CONF_NAME: "Kitchen second"}),
+        )
     second_draft = validate_rule_draft(
         hass,
         entry,
-        _draft(area_id, **{const.CONF_NAME: "Kitchen second"}),
+        _draft(
+            area_id,
+            **{
+                const.CONF_NAME: "Kitchen second",
+                const.CONF_ENABLED: False,
+            },
+        ),
     )
 
     expected = {
