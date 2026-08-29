@@ -1,0 +1,14 @@
+{
+  "domain": "auto_motion_lights",
+  "name": "Auto Motion Lights",
+  "codeowners": ["@kidhasmoxy"],
+  "config_flow": true,
+  "dependencies": ["http"],
+  "documentation": "https://github.com/kidhasmoxy/auto-motion-lights",
+  "integration_type": "helper",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/kidhasmoxy/auto-motion-lights/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.2.0"
+}

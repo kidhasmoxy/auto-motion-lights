@@ -1,0 +1,141 @@
+{
+  "title": "Auto Motion Lights",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Create Auto Motion Lights workspace",
+        "description": "Creates the v2 workspace in shadow-only mode. It cannot issue device commands.",
+        "data": {
+          "create_workspace": "Create shadow-only workspace"
+        }
+      }
+    },
+    "error": {
+      "workspace_confirmation_required": "Confirm creation of the shadow-only workspace."
+    },
+    "abort": {
+      "already_configured": "The Auto Motion Lights workspace already exists."
+    }
+  },
+  "config_subentries": {
+    "rule": {
+      "entry_type": "Rule",
+      "initiate_flow": {
+        "reconfigure": "Edit shadow rule",
+        "user": "Add shadow rule"
+      },
+      "abort": {
+        "reconfigure_successful": "The shadow rule was updated. It remains unable to issue device commands."
+      },
+      "step": {
+        "user": {
+          "title": "Name and locate the rule",
+          "description": "The selected areas filter suggestions only. Nothing is automatically armed.",
+          "data": {
+            "name": "Rule name",
+            "area_ids": "Home Assistant areas"
+          }
+        },
+        "controlled": {
+          "title": "Choose controlled outputs",
+          "description": "Home Assistant filters this picker to supported light, switch, helper, cover, and button entities.",
+          "data": {
+            "controlled_entities": "Controlled devices and entities"
+          }
+        },
+        "participation": {
+          "title": "Choose Act, Off, and Force participation",
+          "description": "Each picker contains only outputs selected in the previous step. New outputs do nothing unless explicitly included.",
+          "data": {
+            "activate_entities": "Act participants",
+            "off_entities": "Off participants",
+            "force_entities": "Force participants"
+          }
+        },
+        "activation": {
+          "title": "Means to Activate",
+          "description": "Capability filters mirror Hubitat's defaults. Static Home Assistant event and device triggers run in shadow mode; other trigger types and templates fail closed.",
+          "data": {
+            "activation_motion_entities": "Motion becomes active",
+            "activation_contact_open_entities": "Contact opens",
+            "activation_illuminance_entities": "Illuminance sensors",
+            "activation_illuminance_below": "Activate below illuminance (lx)",
+            "activation_presence_entities": "Someone arrives",
+            "activation_switch_on_entities": "Switch turns on",
+            "activation_switch_off_entities": "Switch turns off",
+            "activation_triggers": "Additional Home Assistant triggers",
+            "activation_delay": "Delay accepted Activation",
+            "do_not_activate": "Do not Activate"
+          }
+        },
+        "turn_off": {
+          "title": "Means to Turn Off",
+          "description": "These are independent OR alternatives. Static Home Assistant event and device triggers run in shadow mode; other trigger types and templates fail closed.",
+          "data": {
+            "turn_off_motion_entities": "Motion becomes inactive",
+            "turn_off_contact_closed_entities": "Contact closes",
+            "turn_off_illuminance_entities": "Illuminance sensors",
+            "turn_off_illuminance_above": "Turn Off above illuminance (lx)",
+            "turn_off_presence_entities": "Everyone leaves",
+            "turn_off_switch_on_entities": "Switch turns on",
+            "turn_off_switch_off_entities": "Switch turns off",
+            "turn_off_triggers": "Additional Home Assistant triggers",
+            "all_motion_stay_entities": "All selected motion stays inactive",
+            "motion_stay": "Motion stay duration",
+            "elapsed_turn_off": "Turn Off after elapsed time",
+            "elapsed_from": "Measure elapsed time from",
+            "block_while_stays_pending": "Block unrelated Turn Off while a stay is pending",
+            "block_while_motion_active": "Block unrelated Turn Off while motion is active",
+            "blocking_motion_entities": "Motion used by the active-motion blocker",
+            "turn_off_even_if_partial": "Turn Off even if outputs are only partially off",
+            "turn_off_block_on_entities": "Entities that block Turn Off while on",
+            "all_off_entities": "Entities that indicate everything is off",
+            "turn_off_delay": "Inactivity delay"
+          }
+        },
+        "provenance": {
+          "title": "Physical versus app and automation control",
+          "description": "Physical-only accepts only explicit physical evidence. Missing context is Unknown and fails closed; it is never guessed to be a real-world paddle press.",
+          "data": {
+            "activation_switch_on_origin": "Activate: switch-on origin",
+            "activation_switch_off_origin": "Activate: switch-off origin",
+            "turn_off_switch_on_origin": "Turn Off: switch-on origin",
+            "turn_off_switch_off_origin": "Turn Off: switch-off origin",
+            "manual_off_origin": "Manual-off lockout origin",
+            "manual_off_lockout": "Manual Turn Off locks out automatic Activation",
+            "manual_level_origin": "Manual-level override origin",
+            "manual_level_override": "Manual level change blocks automatic Activation"
+          }
+        }
+      },
+      "error": {
+        "name_required": "Enter a rule name.",
+        "controlled_required": "Select at least one controlled output.",
+        "unsupported_controlled": "Select only supported light, switch, helper, cover, or button entities.",
+        "participation_outside_scope": "Act, Off, and Force selections must be controlled outputs.",
+        "invalid_rule": "Review the selected entities and fields. One or more choices are unavailable or do not match the required capability."
+      }
+    }
+  },
+  "selector": {
+    "origin_policy": {
+      "options": {
+        "any_external": "Any external change (physical, app, voice, automation, or unknown)",
+        "physical_only": "Explicit physical interaction only; unknown is ignored"
+      }
+    },
+    "elapsed_from": {
+      "options": {
+        "first": "First accepted Activation",
+        "last": "Most recent accepted Activation"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "shadow_status": {
+        "name": "Controller status"
+      }
+    }
+  }
+}

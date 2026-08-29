@@ -91,6 +91,19 @@ For an occupied home, follow the
 install, restart, or pilot the integration without someone present to observe the
 house.
 
+### Auto Motion Lights v2 guarded pilot
+
+The experimental `auto_motion_lights` integration and its Supervisor add-on are
+separate from Room Lighting. V2 is **default-unarmed** and includes a bounded
+command pilot for one explicitly confirmed rule: the lease lasts at most 15
+minutes, supports only lights, switches, and input booleans, and is forgotten on
+reload/restart or command failure. This is a supervised test surface, not a
+production replacement or a parity claim. The v2 files are not yet present on the
+public `main` branch, and the combined checkout is not a supported HACS v2 package;
+use the local install procedure for now. Follow the
+[v2 guarded-pilot deployment runbook](docs/V2_TEST_DEPLOYMENT.md), which preserves
+the existing component as the rollback boundary.
+
 ## First-time setup
 
 1. Open **Settings > Devices & services > Add integration**.
@@ -214,7 +227,13 @@ enough to prove parity.
 ## Known parity boundaries
 
 - Physical-versus-digital provenance and identical-state reports vary by Home
-  Assistant integration.
+  Assistant integration. The v2 shadow runtime contains only a dormant,
+  fail-closed adapter contract; it does not yet ship Z-Wave, Lutron, or another
+  production physical-event adapter and never infers physical origin by timing.
+- V2's filtered direct-input picker exposes Home Assistant-enumerated Lutron Caseta
+  and Z-Wave JS scene gestures. Static Home Assistant `event` and `device` triggers
+  run as direct shadow inputs, but remain separate from physical-state provenance
+  and cannot establish why a later entity state changed.
 - Driver capabilities, reports, timing, and command rounding require real-device
   validation.
 - Hubitat collision, pause, restart, transition, and private-import rules are not
@@ -243,9 +262,11 @@ uv sync --group dev
 node --check custom_components\room_lighting\frontend\room-lighting-panel.js
 ```
 
-Release validation also runs Hassfest, HACS validation, an isolated Home Assistant
-2026.6.4 container, legacy-migration smoke coverage, and desktop/tablet browser
-checks. None of those local checks can change a golden-master case to `Proven`.
+CI also runs Hassfest, the add-on image/status contract, and the browser UI round
+trip. The local release checklist additionally boots the integration in an isolated
+Home Assistant 2026.6.4 container. HACS validation is intentionally excluded until
+v2 is split into a one-integration package. None of those checks can change a
+golden-master case to `Proven`.
 
 No production Home Assistant installation should be changed as part of local
 development or release validation.

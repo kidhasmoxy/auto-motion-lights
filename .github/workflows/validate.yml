@@ -11,14 +11,64 @@ permissions:
   contents: read
 
 jobs:
-  validate-hacs:
-    name: HACS
+  validate-v2:
+    name: V2 integration and add-on contracts
     runs-on: ubuntu-latest
     steps:
-      - name: HACS validation
-        uses: hacs/action@main
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v6
         with:
-          category: integration
+          python-version: "3.14.2"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          enable-cache: true
+      - name: Install locked development environment
+        run: uv sync --frozen --group dev
+      - name: Run repository tests
+        run: uv run --frozen pytest -q tests
+      - name: Run add-on proxy tests
+        env:
+          PYTHONPATH: addon/auto_motion_lights
+        run: uv run --frozen python -m unittest -q addon.auto_motion_lights.test_scaffold
+      - name: Check Python quality gates
+        run: |
+          uv run --frozen ruff check .
+          uv run --frozen ruff format --check .
+          uv run --frozen python -m compileall -q custom_components addon tests tools
+      - name: Check generated add-on JavaScript
+        env:
+          PYTHONPATH: addon/auto_motion_lights
+        run: >-
+          uv run --frozen python -c
+          "import server; print(server.root_page().split('<script>',1)[1].split('</script>',1)[0])"
+          | node --check -
+      - name: Check browser QA harness syntax
+        run: node --check tools/qa_addon_direct_picker.mjs
+      - name: Run browser UI round trip
+        run: node tools/qa_addon_direct_picker.mjs
+
+  validate-addon-image:
+    name: V2 add-on image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Build image
+        run: docker build --pull=false -t auto-motion-lights-addon:ci addon/auto_motion_lights
+      - name: Verify container safety status
+        run: |
+          container=auto-motion-lights-addon-ci
+          docker run --rm -d --name "$container" \
+            -e AML_DEV_MODE=1 \
+            -e AML_DEV_USER_ID=ci-admin \
+            -e SUPERVISOR_TOKEN=ci-token \
+            auto-motion-lights-addon:ci
+          trap 'docker stop "$container" >/dev/null 2>&1 || true' EXIT
+          docker exec "$container" python -c \
+            "import json; from urllib.request import urlopen; assert urlopen('http://127.0.0.1:8099/health').read()==b'ok\n'; status=json.load(urlopen('http://127.0.0.1:8099/api/status')); assert status['mode']=='command-pilot-capable'; assert status['controller']=='default-unarmed'; assert status['service_calls']=='only-while-explicitly-armed'"
 
   validate-hassfest:
     name: Hassfest
