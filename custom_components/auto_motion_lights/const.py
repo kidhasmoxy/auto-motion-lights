@@ -4,7 +4,7 @@ from __future__ import annotations
 
 DOMAIN = "auto_motion_lights"
 NAME = "Auto Motion Lights"
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 
 ROOT_UNIQUE_ID = "auto_motion_lights_workspace"
 SUBENTRY_TYPE_RULE = "rule"

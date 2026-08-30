@@ -114,8 +114,8 @@ function createCoreDouble(observed) {
         "add-on did not keep the Supervisor token server-side",
       );
       assert(
-        request.headers["x-auto-motion-lights-user-id"] === "browser-qa-admin",
-        "add-on did not forward the authenticated administrator identity",
+        request.headers["x-auto-motion-lights-user-id"] === undefined,
+        "add-on attempted to forward ingress identity through the Core proxy",
       );
       const url = new URL(request.url, "http://127.0.0.1");
       const body = ["POST", "PUT", "DELETE"].includes(request.method)

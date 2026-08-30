@@ -23,7 +23,6 @@ from custom_components.auto_motion_lights.direct_trigger_catalog import (
 )
 from custom_components.auto_motion_lights.drafts import RuleDraftError
 from custom_components.auto_motion_lights.http import (
-    INGRESS_USER_HEADER,
     AutoMotionLightsDeviceTriggersView,
     AutoMotionLightsTriggerDevicesView,
     _async_apply_direct_input_references,
@@ -323,12 +322,10 @@ def test_direct_trigger_catalog_queries_are_strict_and_bounded() -> None:
 
 
 @pytest.mark.asyncio
-async def test_trigger_catalog_views_require_ingress_admin_and_return_no_raw_config(
+async def test_trigger_catalog_views_return_no_raw_config(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     hass = object()
-    require_admin = AsyncMock()
-    monkeypatch.setattr(http_module, "_async_require_ingress_admin", require_admin)
     build_devices = AsyncMock(
         return_value={"schema_version": 1, "devices": [], "safety": {}}
     )
@@ -344,7 +341,7 @@ async def test_trigger_catalog_views_require_ingress_admin_and_return_no_raw_con
 
     device_request = SimpleNamespace(
         app={KEY_HASS: hass},
-        headers={INGRESS_USER_HEADER: "admin-user"},
+        headers={},
         query=MultiDict([("area_id", "kitchen"), ("limit", "10")]),
     )
     device_response = await AutoMotionLightsTriggerDevicesView.get.__wrapped__(
@@ -355,7 +352,7 @@ async def test_trigger_catalog_views_require_ingress_admin_and_return_no_raw_con
 
     trigger_request = SimpleNamespace(
         app={KEY_HASS: hass},
-        headers={INGRESS_USER_HEADER: "admin-user"},
+        headers={},
         query=MultiDict([("device_id", "device-1")]),
     )
     trigger_response = await AutoMotionLightsDeviceTriggersView.get.__wrapped__(
@@ -366,7 +363,6 @@ async def test_trigger_catalog_views_require_ingress_admin_and_return_no_raw_con
     assert payload["inputs"][0]["source_id"] == "direct_one"
     assert "config" not in repr(payload)
     assert "device_id" not in payload["inputs"][0]
-    require_admin.assert_awaited_with(hass, "admin-user")
 
 
 @pytest.mark.asyncio

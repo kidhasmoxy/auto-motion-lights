@@ -26,7 +26,6 @@ PORT = int(os.environ.get("PORT", "8099"))
 INGRESS_PROXY = "172.30.32.2"
 LOCAL_CLIENTS = {"127.0.0.1", "::1"}
 INGRESS_USER_HEADER = "X-Remote-User-Id"
-CORE_USER_HEADER = "X-Auto-Motion-Lights-User-Id"
 CORE_API = os.environ.get("CORE_API", "http://supervisor/core/api").rstrip("/")
 CATALOG_KINDS = {
     "controlled",
@@ -120,10 +119,12 @@ def _core_json(
         if payload is not None
         else None
     )
+    # Supervisor's Core proxy authenticates this app as its dedicated admin
+    # system user and intentionally drops arbitrary headers. The browser user
+    # is therefore required and trusted only at this private ingress boundary.
     headers = {
         "Authorization": f"Bearer {token}",
         "Accept": "application/json",
-        CORE_USER_HEADER: user_id,
     }
     if data is not None:
         headers["Content-Type"] = "application/json"
@@ -630,7 +631,7 @@ function resetDirectInputs(config){const refs=config.direct_inputs||{};directInp
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "AutoMotionLights/0.3"
+    server_version = "AutoMotionLights/0.3.1"
 
     def _network_client_allowed(self) -> bool:
         return (

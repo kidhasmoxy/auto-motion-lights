@@ -43,18 +43,6 @@ from .engine import (
 from .provenance import OriginClass, classify_origin
 from .runtime import AutoMotionLightsRuntime, find_rule, shadow_rule_from_subentry
 
-INGRESS_USER_HEADER = "X-Auto-Motion-Lights-User-Id"
-
-
-async def _async_require_ingress_admin(
-    hass: HomeAssistant, user_id: str | None
-) -> None:
-    """Require the actual ingress user to exist and be a Home Assistant admin."""
-
-    user = await hass.auth.async_get_user(user_id) if user_id else None
-    if user is None or not user.is_active or not user.is_admin:
-        raise web.HTTPForbidden(text="Administrator access is required")
-
 
 class AutoMotionLightsCatalogView(HomeAssistantView):
     """Return capability-filtered registry data without exposing credentials."""
@@ -67,9 +55,6 @@ class AutoMotionLightsCatalogView(HomeAssistantView):
     async def get(self, request: web.Request) -> web.Response:
         """Return the filtered catalog."""
 
-        await _async_require_ingress_admin(
-            request.app[KEY_HASS], request.headers.get(INGRESS_USER_HEADER)
-        )
         kind = request.query.get("kind", "controlled")
         area_id = request.query.get("area_id") or None
         retained: list[str] = []
@@ -246,9 +231,6 @@ class AutoMotionLightsTriggerDevicesView(HomeAssistantView):
         """Return enabled Lutron/Z-Wave gesture devices for an optional area."""
 
         hass = request.app[KEY_HASS]
-        await _async_require_ingress_admin(
-            hass, request.headers.get(INGRESS_USER_HEADER)
-        )
         try:
             area_id, limit = _parse_trigger_devices_query(request.query)
             payload = await async_build_trigger_devices(
@@ -271,9 +253,6 @@ class AutoMotionLightsDeviceTriggersView(HomeAssistantView):
         """Return a revision-bound, presentation-only direct-input catalog."""
 
         hass = request.app[KEY_HASS]
-        await _async_require_ingress_admin(
-            hass, request.headers.get(INGRESS_USER_HEADER)
-        )
         try:
             device_id = _parse_device_triggers_query(request.query)
             catalog = await async_build_device_trigger_catalog(hass, device_id)
@@ -393,9 +372,6 @@ class AutoMotionLightsEventsView(HomeAssistantView):
         """Return recent reducer observations."""
 
         hass = request.app[KEY_HASS]
-        await _async_require_ingress_admin(
-            hass, request.headers.get(INGRESS_USER_HEADER)
-        )
         try:
             limit, rule_id = _parse_events_query(request.query)
         except RuleDraftError as err:
@@ -424,9 +400,6 @@ class AutoMotionLightsStatusView(HomeAssistantView):
     @require_admin
     async def get(self, request: web.Request) -> web.Response:
         hass = request.app[KEY_HASS]
-        await _async_require_ingress_admin(
-            hass, request.headers.get(INGRESS_USER_HEADER)
-        )
         entry = _root_entry(hass)
         if entry is None:
             return self.json({"error": "Workspace not configured"}, status_code=404)
@@ -465,9 +438,6 @@ class AutoMotionLightsRulesView(HomeAssistantView):
     @require_admin
     async def get(self, request: web.Request) -> web.Response:
         hass = request.app[KEY_HASS]
-        await _async_require_ingress_admin(
-            hass, request.headers.get(INGRESS_USER_HEADER)
-        )
         entry = _root_entry(hass)
         requested_rule_id = request.match_info.get("rule_id")
         if requested_rule_id:
@@ -491,9 +461,6 @@ class AutoMotionLightsRulesView(HomeAssistantView):
         """Create a validated rule with explicit enabled state."""
 
         hass = request.app[KEY_HASS]
-        await _async_require_ingress_admin(
-            hass, request.headers.get(INGRESS_USER_HEADER)
-        )
         if request.match_info.get("rule_id"):
             return self.json({"error": "Use POST on /rules"}, status_code=405)
         entry = _root_entry(hass)
@@ -520,9 +487,6 @@ class AutoMotionLightsRulesView(HomeAssistantView):
         """Update one rule using a SHA-256 optimistic-lock revision."""
 
         hass = request.app[KEY_HASS]
-        await _async_require_ingress_admin(
-            hass, request.headers.get(INGRESS_USER_HEADER)
-        )
         entry = _root_entry(hass)
         if entry is None:
             return self.json({"error": "Workspace not configured"}, status_code=404)
@@ -554,9 +518,6 @@ class AutoMotionLightsRulesView(HomeAssistantView):
         """Delete one rule only after exact name and current revision confirmation."""
 
         hass = request.app[KEY_HASS]
-        await _async_require_ingress_admin(
-            hass, request.headers.get(INGRESS_USER_HEADER)
-        )
         entry = _root_entry(hass)
         if entry is None:
             return self.json({"error": "Workspace not configured"}, status_code=404)
@@ -681,9 +642,6 @@ class AutoMotionLightsRuleValidateView(HomeAssistantView):
     @require_admin
     async def post(self, request: web.Request) -> web.Response:
         hass = request.app[KEY_HASS]
-        await _async_require_ingress_admin(
-            hass, request.headers.get(INGRESS_USER_HEADER)
-        )
         entry = _root_entry(hass)
         if entry is None:
             return self.json({"error": "Workspace not configured"}, status_code=404)
@@ -734,9 +692,6 @@ class AutoMotionLightsSimulateView(HomeAssistantView):
 
     @require_admin
     async def post(self, request: web.Request) -> web.Response:
-        await _async_require_ingress_admin(
-            request.app[KEY_HASS], request.headers.get(INGRESS_USER_HEADER)
-        )
         try:
             body = await request.json()
         except (ValueError, TypeError):

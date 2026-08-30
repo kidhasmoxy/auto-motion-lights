@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import Mock
 
 import pytest
 from homeassistant.components.http import KEY_HASS
@@ -14,7 +14,6 @@ import custom_components.auto_motion_lights as integration
 import custom_components.auto_motion_lights.http as http_module
 from custom_components.auto_motion_lights.drafts import RuleDraftError
 from custom_components.auto_motion_lights.http import (
-    INGRESS_USER_HEADER,
     AutoMotionLightsEventsView,
     AutoMotionLightsStatusView,
     _live_events_payload,
@@ -109,7 +108,7 @@ class _RuntimeStub:
 def _request(runtime: _RuntimeStub, query: MultiDict[str] | None = None):
     return SimpleNamespace(
         app={KEY_HASS: object()},
-        headers={INGRESS_USER_HEADER: "admin-user"},
+        headers={},
         query=query or MultiDict(),
         runtime=runtime,
     )
@@ -175,8 +174,6 @@ async def test_events_view_returns_runtime_contract(monkeypatch) -> None:
     monkeypatch.setattr(
         http_module, "_root_entry", lambda _hass: SimpleNamespace(runtime_data=runtime)
     )
-    require_admin = AsyncMock()
-    monkeypatch.setattr(http_module, "_async_require_ingress_admin", require_admin)
     request = _request(runtime, MultiDict([("limit", "25"), ("rule_id", "hall-rule")]))
 
     response = await AutoMotionLightsEventsView.get.__wrapped__(
@@ -185,7 +182,6 @@ async def test_events_view_returns_runtime_contract(monkeypatch) -> None:
 
     assert response.status == 200
     assert json.loads(response.text)["control"]["commands_enabled"] is True
-    require_admin.assert_awaited_once()
 
 
 @pytest.mark.asyncio
@@ -195,9 +191,6 @@ async def test_status_view_reports_enabled_rules_and_commands(monkeypatch) -> No
     monkeypatch.setattr(
         http_module, "_root_entry", lambda _hass: SimpleNamespace(runtime_data=runtime)
     )
-    require_admin = AsyncMock()
-    monkeypatch.setattr(http_module, "_async_require_ingress_admin", require_admin)
-
     response = await AutoMotionLightsStatusView.get.__wrapped__(
         AutoMotionLightsStatusView(), _request(runtime)
     )

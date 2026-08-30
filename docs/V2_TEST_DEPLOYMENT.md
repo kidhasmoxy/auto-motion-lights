@@ -1,7 +1,7 @@
 # Install and test Auto Motion Lights
 
 This guide installs the `auto_motion_lights` custom integration and its local
-Home Assistant OS app, then creates a first live motion-light rule. Version 0.3.0
+Home Assistant OS app, then creates a first live motion-light rule. Version 0.3.1
 uses normal per-rule enablement: saving an enabled rule immediately activates it.
 There is no separate arm step or expiring test mode.
 

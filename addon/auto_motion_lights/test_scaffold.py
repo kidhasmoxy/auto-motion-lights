@@ -24,7 +24,7 @@ class AddonScaffoldTests(unittest.TestCase):
     def test_manifest_is_ingress_admin_only_and_minimal(self):
         manifest = (ROOT / "config.yaml").read_text(encoding="utf-8")
         for expected in (
-            'version: "0.3.0"',
+            'version: "0.3.1"',
             "ingress: true",
             "ingress_port: 8099",
             "panel_admin: true",
@@ -127,7 +127,7 @@ class AddonScaffoldTests(unittest.TestCase):
         ):
             self.assertEqual(server.ingress_user_id("127.0.0.1", {}), "qa-admin")
 
-    def test_status_proxy_forwards_identity(self):
+    def test_status_proxy_uses_supervisor_auth_without_forwarding_identity(self):
         response = Response(
             b'{"control":{"mode":"live","enabled_rule_count":1,"command_count":2}}'
         )
@@ -140,7 +140,8 @@ class AddonScaffoldTests(unittest.TestCase):
         self.assertEqual(payload["control"]["mode"], "live")
         request = opener.call_args.args[0]
         self.assertTrue(request.full_url.endswith("/auto_motion_lights/status"))
-        self.assertEqual(request.get_header("X-auto-motion-lights-user-id"), "ha-admin")
+        self.assertEqual(request.get_header("Authorization"), "Bearer secret")
+        self.assertIsNone(request.get_header("X-auto-motion-lights-user-id"))
 
     def test_catalog_proxy_is_filtered_and_requires_supervisor(self):
         with patch.dict(os.environ, {}, clear=True):

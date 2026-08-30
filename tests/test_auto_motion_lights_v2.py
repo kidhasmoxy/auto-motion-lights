@@ -5,10 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from types import MappingProxyType, SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
-from aiohttp import web
 from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigEntry
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -37,7 +35,6 @@ from custom_components.auto_motion_lights.engine import (
     evaluate_shadow_rule,
 )
 from custom_components.auto_motion_lights.http import (
-    _async_require_ingress_admin,
     _simulate_timeline,
     _simulation_inputs,
     _single_simulation_event,
@@ -551,29 +548,6 @@ def test_v2_manifest_declares_single_workspace() -> None:
     )
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["single_config_entry"] is True
-
-
-@pytest.mark.asyncio
-async def test_core_api_rechecks_the_actual_ingress_user_is_admin() -> None:
-    users = {
-        "admin-id": SimpleNamespace(is_active=True, is_admin=True),
-        "regular-id": SimpleNamespace(is_active=True, is_admin=False),
-        "inactive-admin-id": SimpleNamespace(is_active=False, is_admin=True),
-    }
-    auth = SimpleNamespace(async_get_user=AsyncMock(side_effect=users.get))
-    hass = SimpleNamespace(auth=auth)
-
-    await _async_require_ingress_admin(hass, "admin-id")  # type: ignore[arg-type]
-    with pytest.raises(web.HTTPForbidden):
-        await _async_require_ingress_admin(  # type: ignore[arg-type]
-            hass, "regular-id"
-        )
-    with pytest.raises(web.HTTPForbidden):
-        await _async_require_ingress_admin(  # type: ignore[arg-type]
-            hass, "inactive-admin-id"
-        )
-    with pytest.raises(web.HTTPForbidden):
-        await _async_require_ingress_admin(hass, None)  # type: ignore[arg-type]
 
 
 @pytest.mark.asyncio
